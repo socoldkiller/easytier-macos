@@ -133,33 +133,3 @@ struct QuietPressButtonStyle: ButtonStyle {
             .animation(EasyTierMotion.quick(reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }
-
-extension View {
-    func presentedSurfaceMotion() -> some View {
-        modifier(PresentedSurfaceMotionModifier())
-    }
-
-    func toolbarAutoHidden(_ hidden: Bool, reduceMotion: Bool) -> some View {
-        opacity(hidden ? 0 : 1)
-            .animation(EasyTierMotion.quick(reduceMotion: reduceMotion), value: hidden)
-    }
-}
-
-private struct PresentedSurfaceMotionModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isPresented = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(isPresented ? 1 : 0)
-            .scaleEffect(reduceMotion || isPresented ? 1 : 0.985)
-            .offset(y: reduceMotion || isPresented ? 0 : 8)
-            .animation(EasyTierMotion.content(reduceMotion: reduceMotion), value: isPresented)
-            .onAppear {
-                guard !isPresented else { return }
-                withAnimation(EasyTierMotion.content(reduceMotion: reduceMotion)) {
-                    isPresented = true
-                }
-            }
-    }
-}

@@ -123,7 +123,6 @@ extension AppContext {
         )
         let presentation = AppPresentation(
             menuBarController: MenuBarStatusItemController(),
-            glassRenderCoordinator: GlassRenderCoordinator(),
             mainWindow: WindowPresentationModel()
         )
         return AppContext(

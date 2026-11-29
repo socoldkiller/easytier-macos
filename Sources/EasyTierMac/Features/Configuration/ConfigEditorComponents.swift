@@ -343,7 +343,6 @@ struct NetworkSecretField: View {
     @Environment(AppContext.self) private var appContext
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityShowButtonShapes) private var showButtonShapes
     var config: NetworkConfig
     @Binding var secret: NetworkSecretInput?
     var keychainEnabled = true
@@ -408,25 +407,10 @@ struct NetworkSecretField: View {
                 SecureField(secretPlaceholder, text: editableSecret)
             }
         }
-        .textFieldStyle(.plain)
+        .textFieldStyle(.roundedBorder)
         .focused($focusedControl, equals: .input)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
         .accessibilityLabel(Text("Network secret"))
         .accessibilityValue(Text(secretAccessibilityValue))
-        .background(
-            Color.primary.opacity(0.05),
-            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(
-                    focusedControl != nil
-                        ? Color.accentColor.opacity(0.72)
-                        : Color.primary.opacity(showButtonShapes ? 0.35 : 0.1),
-                    lineWidth: focusedControl != nil || showButtonShapes ? 1 : 0.5
-                )
-        }
         .disabled(state.blocksEditing)
     }
 

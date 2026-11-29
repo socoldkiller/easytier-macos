@@ -355,7 +355,7 @@ struct RenameHostnameSheet: View {
             }
 
             TextField("Hostname", text: $hostname)
-                .textFieldStyle(.glassField)
+                .textFieldStyle(.roundedBorder)
                 .focused($isHostnameFieldFocused)
                 .disabled(isSaving)
                 .onSubmit(save)

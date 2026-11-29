@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 
 struct LinuxInstallGuideView: View {
-    @Environment(AppContext.self) private var appContext
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -51,7 +50,6 @@ struct LinuxInstallGuideView: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
             .hideScrollViewScrollers()
             .padding(.top, 10)
             .padding(.horizontal, 10)
@@ -78,12 +76,6 @@ struct LinuxInstallGuideView: View {
             .padding(.vertical, 13)
         }
         .frame(minWidth: 560, idealWidth: 640, minHeight: 440, idealHeight: 520)
-        .presentationBackground {
-            FrostedGlass(
-                role: .sheet,
-                renderCoordinator: appContext.presentation.glassRenderCoordinator
-            )
-        }
         .hideScrollViewScrollers()
     }
 }
@@ -184,7 +176,7 @@ private struct CommandField: View {
             .padding(.trailing, 3)
         }
         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-        .frostedGlassBackground(in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 5))
         .overlay {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .stroke(Color.primary.opacity(0.12), lineWidth: 0.7)

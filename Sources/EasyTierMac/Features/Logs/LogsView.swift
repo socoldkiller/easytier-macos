@@ -27,7 +27,7 @@ struct LogsView: View {
                     .font(.headline)
                 Spacer()
                 TextField("Search", text: $searchText)
-                    .textFieldStyle(.glassField)
+                    .textFieldStyle(.roundedBorder)
                     .frame(width: 180)
                     .accessibilityLabel("Search logs")
                     .accessibilityHint("Filters log entries by substring.")
@@ -90,7 +90,7 @@ struct LogsView: View {
                 .scrollIndicators(.hidden, axes: [.vertical, .horizontal])
                 .hideScrollViewScrollers()
             }
-            .frostedGlassBackground(in: RoundedRectangle(cornerRadius: 8))
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
             if let exportError {
                 Text(exportError)
                     .font(.caption)

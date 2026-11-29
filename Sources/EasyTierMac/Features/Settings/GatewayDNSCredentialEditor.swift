@@ -77,7 +77,7 @@ struct GatewayDNSCredentialEditor: View {
                         if binding == nil {
                             TextField("example.com", text: $domain)
                                 .labelsHidden()
-                                .textFieldStyle(.glassField)
+                                .textFieldStyle(.roundedBorder)
                                 .frame(width: 280)
                                 .focused($focusedField, equals: .domain)
                                 .onSubmit(advanceFromDomain)
@@ -113,7 +113,7 @@ struct GatewayDNSCredentialEditor: View {
                         PublishedServiceFormRow("API Token", systemImage: "key") {
                             SecureField("Required", text: $apiToken)
                                 .labelsHidden()
-                                .textFieldStyle(.glassField)
+                                .textFieldStyle(.roundedBorder)
                                 .frame(width: 280)
                                 .focused($focusedField, equals: .apiToken)
                                 .onSubmit(submitIfPossible)
@@ -122,7 +122,7 @@ struct GatewayDNSCredentialEditor: View {
                         PublishedServiceFormRow("AccessKey ID", systemImage: "person.text.rectangle") {
                             TextField("Required", text: $accessKeyID)
                                 .labelsHidden()
-                                .textFieldStyle(.glassField)
+                                .textFieldStyle(.roundedBorder)
                                 .frame(width: 280)
                                 .focused($focusedField, equals: .accessKeyID)
                                 .onSubmit { focusedField = .accessKeySecret }
@@ -130,7 +130,7 @@ struct GatewayDNSCredentialEditor: View {
                         PublishedServiceFormRow("Secret", systemImage: "key.fill") {
                             SecureField("Required", text: $accessKeySecret)
                                 .labelsHidden()
-                                .textFieldStyle(.glassField)
+                                .textFieldStyle(.roundedBorder)
                                 .frame(width: 280)
                                 .focused($focusedField, equals: .accessKeySecret)
                                 .onSubmit(submitIfPossible)

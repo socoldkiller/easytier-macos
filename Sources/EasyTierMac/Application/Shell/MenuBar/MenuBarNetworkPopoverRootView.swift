@@ -21,7 +21,6 @@ struct MenuBarNetworkPopoverRootView: View {
 
 private struct MenuBarNetworkPopoverContent: View {
     @Environment(AppContext.self) private var appContext
-    @Environment(\.colorScheme) private var colorScheme
 
     let dismissAction: () -> Void
     let hoverDidChange: (Bool) -> Void
@@ -45,7 +44,6 @@ private struct MenuBarNetworkPopoverContent: View {
         )
         .frame(width: preferredSize.width, height: preferredSize.height, alignment: .top)
         .foregroundStyle(MenuBarPalette.primaryText)
-        .background(menuBackgroundTint)
         .onHover(perform: hoverDidChange)
         .onAppear(perform: reportPreferredSize)
         .onChange(of: networks.count) { _, count in
@@ -55,11 +53,6 @@ private struct MenuBarNetworkPopoverContent: View {
                 reportPreferredSize()
             }
         }
-    }
-
-    private var menuBackgroundTint: Color {
-        Color(nsColor: .windowBackgroundColor)
-            .opacity(colorScheme == .dark ? 0.58 : 0.68)
     }
 
     private func reportPreferredSize() {

@@ -114,7 +114,6 @@ extension MainWindowView {
     var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             WorkspaceTabPicker(selection: $selectedTabLocal, tabs: allowedWorkspaceTabs)
-                .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
         }
 
         ToolbarItemGroup(placement: .primaryAction) {
@@ -147,7 +146,6 @@ extension MainWindowView {
                 }
                 .disabled(!store.persistenceIsReady || remoteApplyButtonIsDisabled(for: remoteSession))
                 .help(remoteApplyButtonHelp(for: remoteSession))
-                .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
             } else {
                 localConfigApplyStatus
 
@@ -167,7 +165,6 @@ extension MainWindowView {
                         || store.isBusy
                 )
                 .help(connectionActionHelp)
-                .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
             }
 
             Menu {
@@ -214,7 +211,6 @@ extension MainWindowView {
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
-            .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
         }
 
         if #available(macOS 26.0, *) {
@@ -228,7 +224,6 @@ extension MainWindowView {
                 Label("Settings", systemImage: "gearshape")
             }
             .help("EasyTier Settings")
-            .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
         }
     }
 }

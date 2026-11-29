@@ -476,7 +476,6 @@ private struct PeerCardView: View {
         .padding(8)
         .frame(maxWidth: .infinity)
         .frame(height: 100, alignment: .top)
-        .liquidGlassMetricBackground(in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(feedbackBorderColor, lineWidth: 1)
@@ -485,6 +484,7 @@ private struct PeerCardView: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(feedbackFillColor)
         )
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
         .onHover { hovering in
             withAnimation(EasyTierMotion.quick(reduceMotion: reduceMotion)) {
                 isHovering = hovering

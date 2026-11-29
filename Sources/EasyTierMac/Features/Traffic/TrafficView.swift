@@ -76,56 +76,51 @@ private struct TrafficLineChart: View, Equatable {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Traffic trend")
-                        .font(.headline.weight(.semibold))
-                    Text(snapshot.timeSpanLabel)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+        GroupBox {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Traffic trend")
+                            .font(.headline.weight(.semibold))
+                        Text(snapshot.timeSpanLabel)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 16)
+
+                    HStack(spacing: 8) {
+                        RateLegendItem(
+                            color: uploadColor,
+                            title: "Upload",
+                            systemImage: "arrow.up"
+                        )
+                        RateLegendItem(
+                            color: downloadColor,
+                            title: "Download",
+                            systemImage: "arrow.down"
+                        )
+                    }
                 }
 
-                Spacer(minLength: 16)
-
-                HStack(spacing: 8) {
-                    RateLegendItem(
-                        color: uploadColor,
-                        title: "Upload",
-                        systemImage: "arrow.up"
-                    )
-                    RateLegendItem(
-                        color: downloadColor,
-                        title: "Download",
-                        systemImage: "arrow.down"
-                    )
+                ZStack {
+                    if snapshot.displaySamples.isEmpty {
+                        ContentUnavailableView(
+                            emptyStateTitle,
+                            systemImage: "waveform.path.ecg",
+                            description: Text(emptyStateDescription)
+                        )
+                        .frame(maxWidth: .infinity, minHeight: 244)
+                    } else {
+                        chart
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minHeight: 244)
             }
-
-            ZStack {
-                if snapshot.displaySamples.isEmpty {
-                    ContentUnavailableView(
-                        emptyStateTitle,
-                        systemImage: "waveform.path.ecg",
-                        description: Text(emptyStateDescription)
-                    )
-                    .frame(maxWidth: .infinity, minHeight: 244)
-                } else {
-                    chart
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .frame(minHeight: 244)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(18)
-        .frostedGlassBackground(in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(panelStroke, lineWidth: 1)
-        }
-        .shadow(color: shadowColor, radius: 10, y: 5)
         .animation(chartAnimation, value: snapshot)
         .animation(chartAnimation, value: selectedSample?.id)
         .onChange(of: snapshot.displaySamples) { _, newSamples in
@@ -413,14 +408,6 @@ private struct TrafficLineChart: View, Equatable {
             chartDomain.upperBound.timeIntervalSince(chartDomain.lowerBound) / 2
         )
         return event.timestamp > midpoint ? .trailing : .leading
-    }
-
-    private var panelStroke: Color {
-        Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.06)
-    }
-
-    private var shadowColor: Color {
-        Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.07)
     }
 
     private var axisGridColor: Color {

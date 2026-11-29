@@ -9,7 +9,6 @@ struct ConfigEditorView: View {
     var members: [NetworkMemberStatus] = []
     var remoteSession: RemoteConfigSession? = nil
     var isReadOnly = false
-    var onScrolledPastTopChange: (Bool) -> Void = { _ in }
     var onTextEditingChange: (Bool) -> Void = { _ in }
     var onTextEditingCommit: () -> Void = {}
     @State private var reversePortForwardStatus: [UUID: Bool] = [:]
@@ -17,13 +16,9 @@ struct ConfigEditorView: View {
 
     @State private var displayAdvanced: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var store: EasyTierAppStore { appContext.workspace.store }
     private var isRemote: Bool { remoteSession != nil }
-    private var titlebarScrollEdgeEffectsEnabled: Bool {
-        appContext.settings.appearance.glassEffectsEnabled && !reduceTransparency
-    }
 
     init(
         config: Binding<NetworkConfig>,
@@ -31,7 +26,6 @@ struct ConfigEditorView: View {
         members: [NetworkMemberStatus] = [],
         remoteSession: RemoteConfigSession? = nil,
         isReadOnly: Bool = false,
-        onScrolledPastTopChange: @escaping (Bool) -> Void = { _ in },
         onTextEditingChange: @escaping (Bool) -> Void = { _ in },
         onTextEditingCommit: @escaping () -> Void = {}
     ) {
@@ -47,7 +41,6 @@ struct ConfigEditorView: View {
         self.members = members
         self.remoteSession = remoteSession
         self.isReadOnly = isReadOnly
-        self.onScrolledPastTopChange = onScrolledPastTopChange
         self.onTextEditingChange = onTextEditingChange
         self.onTextEditingCommit = onTextEditingCommit
     }
@@ -56,7 +49,7 @@ struct ConfigEditorView: View {
 extension ConfigEditorView {
     var body: some View {
         configurationScrollView
-        .textFieldStyle(.glassField)
+        .textFieldStyle(.roundedBorder)
         .environment(
             \.configTextEditingActions,
             ConfigTextEditingActions(
@@ -69,7 +62,6 @@ extension ConfigEditorView {
         )
         .onDisappear {
             store.isAnyViewScrolling = false
-            onScrolledPastTopChange(false)
             onTextEditingChange(false)
         }
         .onAppear {
@@ -121,19 +113,10 @@ extension ConfigEditorView {
             }
             .padding(18)
         }
-        .easyTierTitlebarScrollEdgeStyle(isEnabled: titlebarScrollEdgeEffectsEnabled)
         .scrollIndicators(.hidden, axes: [.vertical, .horizontal])
         .hideScrollViewScrollers()
         .onScrollPhaseChange { _, phase in
             store.isAnyViewScrolling = phase.isScrolling
-        }
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            TitlebarScrollEdgeVisibilityResolver.isVisible(
-                contentOffsetY: geometry.contentOffset.y,
-                topInset: geometry.contentInsets.top
-            )
-        } action: { _, isVisible in
-            onScrolledPastTopChange(isVisible)
         }
     }
 
@@ -142,7 +125,6 @@ extension ConfigEditorView {
         FieldRow("Network name") {
             VStack(alignment: .leading, spacing: 6) {
                 TextField("easytier", text: $config.network_name)
-                    .textFieldStyle(.glassField)
                     .commitsConfigTextOnFocusLoss()
                 if networkNameHasDuplicate {
                     Label(
@@ -195,7 +177,6 @@ extension ConfigEditorView {
             FieldRow("Virtual IPv4") {
                 HStack(spacing: 10) {
                     TextField("10.144.144.10", text: $config.virtual_ipv4)
-                        .textFieldStyle(.glassField)
                         .commitsConfigTextOnFocusLoss()
                         .frame(minWidth: ConfigControlMetrics.addressFieldMinWidth)
                         .disabled(config.dhcp)
@@ -207,23 +188,19 @@ extension ConfigEditorView {
             }
             FieldRow("Hostname") {
                 TextField(NetworkConfig.defaultHostname, text: Binding($config.hostname, replacingNilWith: ""))
-                    .textFieldStyle(.glassField)
                     .commitsConfigTextOnFocusLoss()
             }
             magicDNSRow
             FieldRow("Device name") {
                 TextField("Auto", text: $config.dev_name)
-                    .textFieldStyle(.glassField)
                     .commitsConfigTextOnFocusLoss()
             }
             FieldRow("MTU") {
                 TextField(String(NetworkConfig.defaultMTU), text: Binding($config.mtu))
-                    .textFieldStyle(.glassField)
                     .commitsConfigTextOnFocusLoss()
             }
             FieldRow("Recv limit") {
                 TextField("Unlimited bytes/s", text: Binding($config.instance_recv_bps_limit))
-                    .textFieldStyle(.glassField)
                     .commitsConfigTextOnFocusLoss()
             }
         }
@@ -263,7 +240,6 @@ extension ConfigEditorView {
                     Toggle("Enable SOCKS5", isOn: optionalBool($config.enable_socks5, defaultValue: false))
                     FieldRow("SOCKS5 port") {
                         TextField("1080", value: $config.socks5_port, format: .number)
-                            .textFieldStyle(.glassField)
                             .commitsConfigTextOnFocusLoss()
                             .monospacedDigit()
                             .frame(width: ConfigControlMetrics.portFieldWidth, alignment: .leading)
@@ -272,7 +248,6 @@ extension ConfigEditorView {
                     Toggle("VPN portal", isOn: $config.enable_vpn_portal)
                     FieldRow("VPN portal port") {
                         TextField("22022", value: $config.vpn_portal_listen_port, format: .number)
-                            .textFieldStyle(.glassField)
                             .commitsConfigTextOnFocusLoss()
                             .monospacedDigit()
                             .frame(width: ConfigControlMetrics.portFieldWidth, alignment: .leading)
@@ -280,7 +255,6 @@ extension ConfigEditorView {
                     }
                     FieldRow("VPN client network") {
                         TextField("10.0.0.0", text: $config.vpn_portal_client_network_addr)
-                            .textFieldStyle(.glassField)
                             .commitsConfigTextOnFocusLoss()
                             .frame(minWidth: ConfigControlMetrics.addressFieldMinWidth)
                             .disabled(!config.enable_vpn_portal)

@@ -21,11 +21,6 @@ struct EasyTierApp: App {
     var body: some Scene {
         Window("EasyTier", id: EasyTierWindowID.main) {
             MainWindowView()
-                .easyTierScrollEdgeEffect()
-                .easyTierWindowBackground(
-                    glassEffectsEnabled: appearanceSettings.glassEffectsEnabled,
-                    renderCoordinator: appContext.presentation.glassRenderCoordinator
-                )
                 .hideScrollViewScrollers()
                 .background(
                     MenuBarStatusItemBridge(
@@ -38,7 +33,6 @@ struct EasyTierApp: App {
                 .background(
                     WindowAccessor(
                         role: .main,
-                        glassEffectsEnabled: appearanceSettings.glassEffectsEnabled,
                         activityDidChange: { activity in
                             appContext.presentation.mainWindow.activity = activity
                             store.setRuntimePresentationActivity(activity)
@@ -68,10 +62,6 @@ struct EasyTierApp: App {
 
         Window("About EasyTier", id: EasyTierWindowID.about) {
             EasyTierAboutView()
-                .easyTierWindowBackground(
-                    glassEffectsEnabled: appearanceSettings.glassEffectsEnabled,
-                    renderCoordinator: appContext.presentation.glassRenderCoordinator
-                )
                 .environment(appContext)
         }
         .windowResizability(.contentSize)
@@ -84,17 +74,10 @@ struct EasyTierApp: App {
             ) { mode, magicDNSSettings in
                 Task { await store.applyMode(mode, magicDNSSettings: magicDNSSettings) }
             }
-            .easyTierWindowBackground(
-                glassEffectsEnabled: appearanceSettings.glassEffectsEnabled,
-                renderCoordinator: appContext.presentation.glassRenderCoordinator
-            )
             .hideScrollViewScrollers()
             .background(
-                WindowAccessor(
-                    role: .settings,
-                    glassEffectsEnabled: appearanceSettings.glassEffectsEnabled
-                )
-                .frame(width: 0, height: 0)
+                WindowAccessor(role: .settings)
+                    .frame(width: 0, height: 0)
             )
             .environment(appContext)
         }
@@ -133,7 +116,6 @@ struct EasyTierApp: App {
     }
 
     private var store: EasyTierAppStore { appContext.workspace.store }
-    private var appearanceSettings: AppAppearanceSettings { appContext.settings.appearance }
 
     private static func runHelperCommandIfRequested() {
         let arguments = CommandLine.arguments

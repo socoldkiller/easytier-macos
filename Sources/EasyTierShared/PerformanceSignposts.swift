@@ -2,13 +2,8 @@ import os
 
 package enum EasyTierPerformanceSignposts {
     private static let subsystem = "com.kkrainbow.easytier.mac"
-    private static let renderingLog = OSLog(subsystem: subsystem, category: "Rendering")
     private static let runtimeLog = OSLog(subsystem: subsystem, category: "Runtime")
     private static let workspaceLog = OSLog(subsystem: subsystem, category: "Workspace")
-
-    package static func glassConfigurationChanged() {
-        os_signpost(.event, log: renderingLog, name: "glass-configuration")
-    }
 
     package static func beginRuntimeRefresh() -> OSSignpostID {
         let id = OSSignpostID(log: runtimeLog)

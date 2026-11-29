@@ -8,7 +8,6 @@ struct TOMLSheet: View {
         case export
     }
 
-    @Environment(AppContext.self) private var appContext
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     var mode: Mode
@@ -46,7 +45,7 @@ struct TOMLSheet: View {
             editor
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(8)
-                .frostedGlassBackground(in: RoundedRectangle(cornerRadius: 8))
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityLabel(mode == .import ? "Import TOML editor" : "Export TOML viewer")
                 .accessibilityHint(mode == .import ? "Paste or edit a TOML network config here." : "Read-only preview of the exported TOML.")
 
@@ -75,13 +74,6 @@ struct TOMLSheet: View {
         }
         .padding(24)
         .frame(minWidth: 560, idealWidth: 720, minHeight: 400, idealHeight: 560)
-        .presentationBackground {
-            FrostedGlass(
-                role: .sheet,
-                renderCoordinator: appContext.presentation.glassRenderCoordinator
-            )
-        }
-        .presentedSurfaceMotion()
         .hideScrollViewScrollers()
         .onChange(of: scenePhase) { _, phase in
             guard mode == .export,

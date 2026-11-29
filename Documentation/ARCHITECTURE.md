@@ -23,7 +23,6 @@ AppContext (the only application Environment entry)
         |                              `-- SoftwareUpdateClient
         |
         `-- AppPresentation --------> MenuBarStatusItemController
-                                      |-- GlassRenderCoordinator
                                       `-- WindowPresentationModel
 
 Platform adapters implement the consumer-owned protocols:

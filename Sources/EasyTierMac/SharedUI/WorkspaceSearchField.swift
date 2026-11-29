@@ -17,7 +17,7 @@ struct WorkspaceSearchField: View {
                 .foregroundStyle(.secondary)
 
             TextField(prompt, text: $text)
-                .textFieldStyle(.plain)
+                .textFieldStyle(.roundedBorder)
 
             if isSearching {
                 Text("\(resultCount)/\(totalCount)")
@@ -32,13 +32,6 @@ struct WorkspaceSearchField: View {
                 .foregroundStyle(.secondary)
                 .help("Clear search")
             }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .frostedGlassBackground(in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(.primary.opacity(0.055), lineWidth: 1)
         }
     }
 }

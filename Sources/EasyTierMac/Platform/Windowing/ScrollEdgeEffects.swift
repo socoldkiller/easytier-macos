@@ -2,15 +2,6 @@ import SwiftUI
 
 extension View {
     @ViewBuilder
-    func easyTierScrollEdgeEffect(for edges: Edge.Set = .all) -> some View {
-        if #available(macOS 26.0, *) {
-            scrollEdgeEffectStyle(.automatic, for: edges)
-        } else {
-            self
-        }
-    }
-
-    @ViewBuilder
     func easyTierSafeAreaBar<Bar: View>(
         edge: VerticalEdge,
         alignment: HorizontalAlignment = .center,

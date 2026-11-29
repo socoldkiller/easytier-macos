@@ -21,13 +21,12 @@ struct SettingsCard<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            content
+        GroupBox {
+            VStack(alignment: .leading, spacing: 5) {
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frostedGlassBackground(in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
@@ -211,7 +210,6 @@ struct StatusBadgeGroup<Content: View>: View {
         }
         .padding(4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liquidGlassMetricBackground(in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

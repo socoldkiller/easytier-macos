@@ -6,7 +6,6 @@ import SwiftUI
 struct MenuBarContent: View {
     @Environment(AppContext.self) private var appContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
 
@@ -23,7 +22,6 @@ struct MenuBarContent: View {
     @State private var copyFeedbackToken = 0
 
     private var store: EasyTierAppStore { appContext.workspace.store }
-    private var appearanceSettings: AppAppearanceSettings { appContext.settings.appearance }
     private var updater: SoftwareUpdateController { appContext.softwareUpdate.controller }
     private var networkItems: [NetworkPresentationItem] { NetworkPresentationResolver.items(for: store) }
     private var networkSummary: NetworkCollectionSummary { NetworkCollectionSummary(items: networkItems) }
@@ -37,10 +35,12 @@ struct MenuBarContent: View {
 
     var body: some View {
         primaryMenu
-            .frame(width: Self.primaryWidth, height: Self.preferredHeight)
+            .frame(width: MenuBarPopoverLayout.primaryWidth)
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(MenuBarPalette.primaryText)
-            .background(menuBackgroundTint)
-            .onAppear(perform: reportPreferredSize)
+            .onGeometryChange(for: CGSize.self, of: \.size) { size in
+                preferredSizeDidChange(size)
+            }
             .onChange(of: networkItems.count) { _, count in
                 if count == 0 { setNetworkMenuPresented(false) }
             }
@@ -121,12 +121,6 @@ struct MenuBarContent: View {
             MenuBarDivider()
 
             MenuBarListButton(
-                title: windowEffectTitle,
-                isDisabled: store.isQuitting,
-                action: toggleWindowEffect
-            )
-            .accessibilityHint(Text("Toggles frosted glass window effect"))
-            MenuBarListButton(
                 title: "Settings...",
                 shortcut: "⌘ ,",
                 isDisabled: store.isQuitting,
@@ -145,16 +139,8 @@ struct MenuBarContent: View {
         }
     }
 
-    private static let primaryWidth: CGFloat = 300
-    private static let preferredHeight: CGFloat = 340
-
     private var controlsAreDisabled: Bool {
         !store.persistenceIsReady || store.isBusy || store.isQuitting
-    }
-
-    private var menuBackgroundTint: Color {
-        Color(nsColor: .windowBackgroundColor)
-            .opacity(colorScheme == .dark ? 0.58 : 0.68)
     }
 
     private var deviceTitle: String {
@@ -184,14 +170,6 @@ struct MenuBarContent: View {
         let count = store.selectedMemberStatuses.count
         if count > 0 { return "\(count) Devices" }
         return store.selectedConfigCanStop ? "Loading Devices..." : "No Devices"
-    }
-
-    private var windowEffectTitle: String {
-        "Window Effect: \(appearanceSettings.glassEffectsEnabled ? "Frosted Glass" : "Traditional")"
-    }
-
-    private func reportPreferredSize() {
-        preferredSizeDidChange(NSSize(width: Self.primaryWidth, height: Self.preferredHeight))
     }
 
     private func openMainWindow() {
@@ -270,10 +248,6 @@ struct MenuBarContent: View {
         openMainWindow()
         store.isShowingLinuxInstallGuide = true
         dismissMenuBar()
-    }
-
-    private func toggleWindowEffect() {
-        appearanceSettings.glassEffectsEnabled.toggle()
     }
 
     private func showSettings() {

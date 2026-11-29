@@ -12,8 +12,6 @@ struct SettingsForm<Content: View>: View {
             content
         }
         .formStyle(.grouped)
-        .textFieldStyle(.glassField)
-        .scrollContentBackground(.hidden)
         .scrollIndicators(.hidden, axes: .vertical)
         .hideScrollViewScrollers()
     }
@@ -21,28 +19,18 @@ struct SettingsForm<Content: View>: View {
 
 struct SettingsSwitch: View {
     let title: LocalizedStringKey
-    let showsBetaBadge: Bool
     @Binding var isOn: Bool
 
     init(
         _ title: LocalizedStringKey,
-        isOn: Binding<Bool>,
-        showsBetaBadge: Bool = false
+        isOn: Binding<Bool>
     ) {
         self.title = title
-        self.showsBetaBadge = showsBetaBadge
         _isOn = isOn
     }
 
     var body: some View {
-        Toggle(isOn: $isOn) {
-            HStack(spacing: 6) {
-                Text(title)
-                if showsBetaBadge {
-                    BetaBadge()
-                }
-            }
-        }
+        Toggle(title, isOn: $isOn)
             .toggleStyle(.switch)
             .controlSize(.small)
     }
@@ -62,20 +50,6 @@ struct BetaBadge: View {
 }
 
 extension AppAppearanceSettings {
-    var glassEffectsEnabledBinding: Binding<Bool> {
-        Binding(
-            get: { self.glassEffectsEnabled },
-            set: { self.glassEffectsEnabled = $0 }
-        )
-    }
-
-    var glassPanelBackgroundsEnabledBinding: Binding<Bool> {
-        Binding(
-            get: { self.glassPanelBackgroundsEnabled },
-            set: { self.glassPanelBackgroundsEnabled = $0 }
-        )
-    }
-
     var showsDockIconBinding: Binding<Bool> {
         Binding(
             get: { self.showsDockIcon },

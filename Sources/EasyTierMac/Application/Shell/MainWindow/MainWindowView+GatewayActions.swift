@@ -13,7 +13,6 @@ extension MainWindowView {
             case .pending:
                 Label("Changes Pending", systemImage: "clock")
                     .help("Configuration changes will be applied automatically")
-                    .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
             case .applying:
                 HStack(spacing: 6) {
                     ProgressView()
@@ -21,11 +20,9 @@ extension MainWindowView {
                     Text("Applying Changes")
                 }
                 .help("Saving configuration and reconnecting the network")
-                .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
             case .applied:
                 Label("Changes Applied", systemImage: "checkmark.circle.fill")
                     .help("Configuration changes are active")
-                    .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
             case let .failed(message):
                 Button {
                     Task { await configApplyCoordinator.retry() }
@@ -33,7 +30,6 @@ extension MainWindowView {
                     Label("Retry Changes", systemImage: "exclamationmark.triangle.fill")
                 }
                 .help(message)
-                .toolbarAutoHidden(toolbarControlsHidden, reduceMotion: reduceMotion)
             }
         }
     }

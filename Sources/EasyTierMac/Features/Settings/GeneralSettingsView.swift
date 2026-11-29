@@ -3,7 +3,6 @@ import SwiftUI
 
 struct GeneralSettingsView: View {
     @Environment(AppContext.self) private var appContext
-    @Environment(\.accessibilityShowButtonShapes) private var showButtonShapes
 
     private let appInfo = AppVersionInfo.current
 
@@ -15,16 +14,9 @@ struct GeneralSettingsView: View {
     var body: some View {
         SettingsForm {
             Section {
-                SettingsSwitch(
-                    "Use Frosted Glass",
-                    isOn: appearance.glassEffectsEnabledBinding,
-                    showsBetaBadge: true
-                )
                 SettingsSwitch("Show EasyTier in Dock", isOn: appearance.showsDockIconBinding)
             } header: {
                 Text("Appearance")
-            } footer: {
-                Text("Frosted Glass is an optional preview appearance. EasyTier always respects Reduce Transparency.")
             }
 
             Section {
@@ -53,17 +45,6 @@ struct GeneralSettingsView: View {
                     .controlSize(.regular)
                     .font(.body)
                     .frame(width: 120, alignment: .trailing)
-                    .background(
-                        Color.primary.opacity(0.05),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(
-                                .primary.opacity(showButtonShapes ? 0.35 : 0.1),
-                                lineWidth: showButtonShapes ? 1 : 0.5
-                            )
-                    }
                     .disabled(updater.sessionInProgress)
                 }
                 LabeledContent("Updates") {

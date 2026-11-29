@@ -211,8 +211,7 @@ extension MainWindowView {
             ConfigEditorView(
                 config: config,
                 members: store.selectedLiveMemberStatuses,
-                remoteSession: session,
-                onScrolledPastTopChange: { configEditorTitlebarScrollEdgeVisible = $0 }
+                remoteSession: session
             )
                 .disabled(session.applyState.isApplying)
         }

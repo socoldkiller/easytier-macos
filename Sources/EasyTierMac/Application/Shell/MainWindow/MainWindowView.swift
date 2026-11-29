@@ -7,7 +7,6 @@ struct MainWindowView: View {
     @Environment(\.openSettings) var openSettingsAction
     @Environment(\.scenePhase) var scenePhase
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     @Environment(AppContext.self) var appContext
     @State var tomlPresentation: TOMLPresentation?
     @State var draftConfig = NetworkConfig()
@@ -25,8 +24,6 @@ struct MainWindowView: View {
     @State var selectedTabLocal: WorkspaceTab = .status
     @State var selectedConfigIDLocal: String?
     @State var showingDeleteRunningNetworkConfirmation = false
-    @State var configEditorScrolledPastTop = false
-    @State var configEditorTitlebarScrollEdgeVisible = false
     @State var publishServiceRequest: PublishServiceRequest?
     @State var isChangingGateway = false
     @State var gatewayControlError: String?
@@ -38,7 +35,6 @@ struct MainWindowView: View {
 
     var store: EasyTierAppStore { appContext.workspace.store }
     var gateway: GatewayRuntimeController { appContext.runtime.gateway }
-    var appearanceSettings: AppAppearanceSettings { appContext.settings.appearance }
     var allowedWorkspaceTabs: [WorkspaceTab] {
         WorkspaceTab.displayOrder.filter { $0 != .services || appContext.runtime.gateway.servicesVisible }
     }
@@ -64,10 +60,6 @@ struct MainWindowView: View {
             .navigationTitle("")
             .toolbar { toolbar }
         }
-        .easyTierTitlebarScrollEdgeBackground(
-            isVisible: configEditorTitlebarScrollEdgeVisible,
-            glassEffectsEnabled: appearanceSettings.glassEffectsEnabled && !reduceTransparency
-        )
         .task(id: store.selectedConfigID) {
             loadDraft(for: store.selectedConfigID)
         }
@@ -77,9 +69,6 @@ struct MainWindowView: View {
         }
         .onChange(of: store.selectedTab) { _, newTab in
             selectedTabLocal = newTab
-            if newTab != .config {
-                configEditorTitlebarScrollEdgeVisible = false
-            }
             if newTab != .config, store.remoteConfigSession != nil {
                 store.clearRemoteConfigSession()
             }
@@ -243,7 +232,6 @@ struct MainWindowView: View {
                     config: config,
                     networkSecretDraft: $draftNetworkSecret,
                     members: store.selectedLiveMemberStatuses,
-                    onScrolledPastTopChange: { configEditorTitlebarScrollEdgeVisible = $0 },
                     onTextEditingChange: { configTextFieldIsEditing = $0 },
                     onTextEditingCommit: scheduleLocalConfigApply
                 )
@@ -275,8 +263,7 @@ struct MainWindowView: View {
             ConfigEditorView(
                 config: .constant(config),
                 members: store.selectedLiveMemberStatuses,
-                isReadOnly: true,
-                onScrolledPastTopChange: { configEditorTitlebarScrollEdgeVisible = $0 }
+                isReadOnly: true
             )
         } else if let error = store.selectedRuntimeManagedConfigurationLoadError {
             VStack(spacing: 16) {
@@ -304,10 +291,6 @@ struct MainWindowView: View {
             description: Text("Restore database access before changing saved configuration.")
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    var toolbarControlsHidden: Bool {
-        store.selectedTab == .config && configEditorScrolledPastTop
     }
 
     var remoteToolbarSession: RemoteConfigSession? {
