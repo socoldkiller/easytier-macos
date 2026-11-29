@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.5.2] — 2026-11-30
+## [1.5.3] — 2026-11-30
 
 ### Changed
 - Adopted native macOS Liquid Glass for the window controls, sidebar, toolbar, sheets, and popovers on macOS 26 and later. macOS 15 uses its built-in appearance. The experimental Frosted Glass settings have been removed.
