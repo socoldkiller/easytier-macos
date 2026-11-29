@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] — 2026-11-30
+
+### Changed
+- Adopted native macOS Liquid Glass for the window controls, sidebar, toolbar, sheets, and popovers on macOS 26 and later. macOS 15 uses its built-in appearance. The experimental Frosted Glass settings have been removed.
+
+### Fixed
+- Restored the active Config Server account after privileged helper upgrades.
+- Hid stale Gateway errors when Magic DNS is turned off.
+
 ## [1.5.0] — 2026-08-02
 
 ### Added

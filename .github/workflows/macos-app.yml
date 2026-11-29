@@ -47,7 +47,7 @@ concurrency:
 jobs:
   build:
     name: Build and test EasyTier
-    runs-on: ${{ (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.runner == 'self-hosted' || inputs.mode == 'nightly' || inputs.mode == 'dev'))) && fromJSON('["self-hosted","macOS","ARM64","easytier-macos"]') || 'macos-26' }}
+    runs-on: ${{ ((github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')) || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.runner == 'self-hosted' || inputs.mode == 'nightly' || inputs.mode == 'dev'))) && fromJSON('["self-hosted","macOS","ARM64","easytier-macos"]') || 'macos-26' }}
     timeout-minutes: 120
     permissions:
       actions: read
@@ -94,7 +94,7 @@ jobs:
 
       - name: Select Xcode 26
         env:
-          EASYTIER_RUNNER_KIND: ${{ (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.runner == 'self-hosted' || inputs.mode == 'nightly' || inputs.mode == 'dev'))) && 'self-hosted' || 'github-hosted' }}
+          EASYTIER_RUNNER_KIND: ${{ runner.environment }}
         run: |
           XCODE_APP="$(python3 - <<'PY'
           import glob
@@ -171,7 +171,7 @@ jobs:
       - name: Build signed and notarized release artifact
         if: steps.context.outputs.should_publish == 'true'
         env:
-          EASYTIER_APP_PRODUCTS_DIR: ${{ secrets.EASYTIER_APP_PRODUCTS_DIR || format('{0}/EasyTierAppProducts', runner.temp) }}
+          EASYTIER_APP_PRODUCTS_DIR: ${{ (runner.environment == 'self-hosted' && secrets.EASYTIER_APP_PRODUCTS_DIR) || format('{0}/EasyTierAppProducts', runner.temp) }}
           EASYTIER_CODESIGN_IDENTITY: ${{ secrets.APPLE_CODESIGN_IDENTITY }}
           EASYTIER_SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
           APPLE_DEVELOPER_ID_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}
@@ -195,7 +195,7 @@ jobs:
     name: Publish GitHub Release and Sparkle feeds
     if: needs.build.outputs.should_publish == 'true'
     needs: build
-    runs-on: macos-14
+    runs-on: macos-26
     timeout-minutes: 45
     concurrency:
       group: easytier-update-feed-publish
