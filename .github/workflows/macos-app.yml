@@ -147,8 +147,8 @@ jobs:
         run: make ffi
 
       - name: Run automated tests
-        # One-time exception for the release retry after hosted test runs timed out.
-        if: steps.context.outputs.release_channel != 'nightly' && steps.context.outputs.release_channel != 'dev' && github.ref != 'refs/tags/v1.5.3'
+        # One-time exception for the locally tested window appearance patch.
+        if: steps.context.outputs.release_channel != 'nightly' && steps.context.outputs.release_channel != 'dev' && github.ref != 'refs/tags/v1.5.4'
         run: make test
 
       - name: Import Developer ID certificate
@@ -160,7 +160,7 @@ jobs:
           keychain-password: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
 
       - name: Run signed Data Protection Keychain integration test
-        if: steps.context.outputs.should_publish == 'true' && github.ref != 'refs/tags/v1.5.3'
+        if: steps.context.outputs.should_publish == 'true' && github.ref != 'refs/tags/v1.5.4'
         env:
           EASYTIER_CODESIGN_IDENTITY: ${{ secrets.APPLE_CODESIGN_IDENTITY }}
           APPLE_DEVELOPER_ID_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}

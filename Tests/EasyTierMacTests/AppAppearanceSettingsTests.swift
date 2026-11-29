@@ -31,6 +31,24 @@ import Testing
 }
 
 @MainActor
+@Test func frostedWindowBackgroundReusesThePreviousPreference() throws {
+    let suiteName = "AppAppearanceSettingsTests.\(UUID().uuidString)"
+    let userDefaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { userDefaults.removePersistentDomain(forName: suiteName) }
+    let dockIconVisibility = TestDockIconVisibilityService()
+
+    var settings = AppAppearanceSettings(userDefaults: userDefaults, dockIconVisibility: dockIconVisibility)
+    #expect(!settings.usesFrostedWindowBackground)
+
+    userDefaults.set(true, forKey: "EasyTierGlassEffectsEnabled")
+    settings = AppAppearanceSettings(userDefaults: userDefaults, dockIconVisibility: dockIconVisibility)
+    #expect(settings.usesFrostedWindowBackground)
+
+    settings.usesFrostedWindowBackground = false
+    #expect(userDefaults.object(forKey: "EasyTierGlassEffectsEnabled") as? Bool == false)
+}
+
+@MainActor
 @Test func dockIconVisibilityMapsToExpectedActivationPolicy() {
     #expect(SystemDockIconVisibilityService.activationPolicy(showsDockIcon: true) == .regular)
     #expect(SystemDockIconVisibilityService.activationPolicy(showsDockIcon: false) == .accessory)

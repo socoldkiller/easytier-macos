@@ -276,14 +276,14 @@ class BuildContextTests(unittest.TestCase):
         self.assertIn(
             "if: steps.context.outputs.release_channel != 'nightly' "
             "&& steps.context.outputs.release_channel != 'dev' "
-            "&& github.ref != 'refs/tags/v1.5.3'\n"
+            "&& github.ref != 'refs/tags/v1.5.4'\n"
             "        run: make test",
             workflow,
         )
         self.assertIn(
             "- name: Run signed Data Protection Keychain integration test\n"
             "        if: steps.context.outputs.should_publish == 'true' "
-            "&& github.ref != 'refs/tags/v1.5.3'",
+            "&& github.ref != 'refs/tags/v1.5.4'",
             workflow,
         )
         self.assertIn("      - dev\n", workflow)

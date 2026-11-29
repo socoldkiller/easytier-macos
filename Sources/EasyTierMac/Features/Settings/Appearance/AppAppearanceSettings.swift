@@ -4,6 +4,12 @@ import Observation
 @Observable
 @MainActor
 final class AppAppearanceSettings {
+    var usesFrostedWindowBackground: Bool {
+        didSet {
+            userDefaults.set(usesFrostedWindowBackground, forKey: Self.frostedWindowBackgroundKey)
+        }
+    }
+
     var showsDockIcon: Bool {
         didSet {
             guard showsDockIcon != oldValue else { return }
@@ -21,6 +27,7 @@ final class AppAppearanceSettings {
     ) {
         self.userDefaults = userDefaults
         self.dockIconVisibility = dockIconVisibility
+        usesFrostedWindowBackground = userDefaults.bool(forKey: Self.frostedWindowBackgroundKey)
         showsDockIcon = Self.persistedShowsDockIcon(userDefaults: userDefaults)
     }
 
@@ -29,5 +36,6 @@ final class AppAppearanceSettings {
         return userDefaults.bool(forKey: showsDockIconKey)
     }
 
+    private static let frostedWindowBackgroundKey = "EasyTierGlassEffectsEnabled"
     private static let showsDockIconKey = "EasyTierShowsDockIcon"
 }

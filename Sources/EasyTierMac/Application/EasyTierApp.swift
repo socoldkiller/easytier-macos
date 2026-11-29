@@ -21,6 +21,9 @@ struct EasyTierApp: App {
     var body: some Scene {
         Window("EasyTier", id: EasyTierWindowID.main) {
             MainWindowView()
+                .modifier(MainWindowBackdrop(
+                    prefersFrostedBackdrop: appContext.settings.appearance.usesFrostedWindowBackground
+                ))
                 .hideScrollViewScrollers()
                 .background(
                     MenuBarStatusItemBridge(

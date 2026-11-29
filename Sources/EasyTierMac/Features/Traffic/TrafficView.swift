@@ -66,6 +66,7 @@ private struct TrafficLineChart: View, Equatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.windowPresentationActivity) private var presentationActivity
+    @Environment(\.mainWindowFrostedBackdropEnabled) private var usesFrostedBackdrop
     @State private var selectedSample: TrafficSample?
 
     private let uploadColor = EasyTierColors.metricUpload
@@ -76,50 +77,15 @@ private struct TrafficLineChart: View, Equatable {
     }
 
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Traffic trend")
-                            .font(.headline.weight(.semibold))
-                        Text(snapshot.timeSpanLabel)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Spacer(minLength: 16)
-
-                    HStack(spacing: 8) {
-                        RateLegendItem(
-                            color: uploadColor,
-                            title: "Upload",
-                            systemImage: "arrow.up"
-                        )
-                        RateLegendItem(
-                            color: downloadColor,
-                            title: "Download",
-                            systemImage: "arrow.down"
-                        )
-                    }
+        Group {
+            if usesFrostedBackdrop {
+                panelContent
+                    .padding(12)
+            } else {
+                GroupBox {
+                    panelContent
                 }
-
-                ZStack {
-                    if snapshot.displaySamples.isEmpty {
-                        ContentUnavailableView(
-                            emptyStateTitle,
-                            systemImage: "waveform.path.ecg",
-                            description: Text(emptyStateDescription)
-                        )
-                        .frame(maxWidth: .infinity, minHeight: 244)
-                    } else {
-                        chart
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .frame(minHeight: 244)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .animation(chartAnimation, value: snapshot)
         .animation(chartAnimation, value: selectedSample?.id)
@@ -128,6 +94,52 @@ private struct TrafficLineChart: View, Equatable {
                 self.selectedSample = nil
             }
         }
+    }
+
+    private var panelContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Traffic trend")
+                        .font(.headline.weight(.semibold))
+                    Text(snapshot.timeSpanLabel)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 16)
+
+                HStack(spacing: 8) {
+                    RateLegendItem(
+                        color: uploadColor,
+                        title: "Upload",
+                        systemImage: "arrow.up"
+                    )
+                    RateLegendItem(
+                        color: downloadColor,
+                        title: "Download",
+                        systemImage: "arrow.down"
+                    )
+                }
+            }
+
+            ZStack {
+                if snapshot.displaySamples.isEmpty {
+                    ContentUnavailableView(
+                        emptyStateTitle,
+                        systemImage: "waveform.path.ecg",
+                        description: Text(emptyStateDescription)
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 244)
+                } else {
+                    chart
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minHeight: 244)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var chartAnimation: Animation? {

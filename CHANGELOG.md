@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.4] — 2026-11-30
+
+### Fixed
+- Restored the optional Frosted Window Background in General settings. The main window can blur the desktop behind it while retaining the native toolbar. Existing preferences carry over, and Reduce Transparency takes precedence.
+
 ## [1.5.3] — 2026-11-30
 
 ### Changed

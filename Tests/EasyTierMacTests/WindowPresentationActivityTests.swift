@@ -27,6 +27,36 @@ import Testing
 }
 
 @MainActor
+@Test func frostedBackdropRestoresTheOriginalWindowBackgroundWhenRemoved() throws {
+    let window = NSWindow(
+        contentRect: CGRect(x: 0, y: 0, width: 300, height: 200),
+        styleMask: [.titled, .closable],
+        backing: .buffered,
+        defer: false
+    )
+    let content = try #require(window.contentView)
+    let originalColor = window.backgroundColor
+    let wasOpaque = window.isOpaque
+    let originalStyle = window.styleMask
+    let titlebarWasTransparent = window.titlebarAppearsTransparent
+
+    let backdrop = FrostedWindowBackdropView()
+    content.addSubview(backdrop)
+
+    #expect(backdrop.blendingMode == .behindWindow)
+    #expect(backdrop.material == .underWindowBackground)
+    #expect(window.backgroundColor == .clear)
+    #expect(!window.isOpaque)
+    #expect(window.styleMask == originalStyle)
+    #expect(window.titlebarAppearsTransparent == titlebarWasTransparent)
+
+    backdrop.removeFromSuperview()
+
+    #expect(window.backgroundColor == originalColor)
+    #expect(window.isOpaque == wasOpaque)
+}
+
+@MainActor
 @Test func unattachedWindowAccessorDoesNotReportFalseSuspension() {
     let accessor = WindowAccessorView()
     var activities: [RuntimePresentationActivity] = []

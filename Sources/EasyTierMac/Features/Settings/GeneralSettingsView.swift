@@ -12,8 +12,11 @@ struct GeneralSettingsView: View {
     private var loginItem: LoginItemController { appContext.settings.loginItem }
 
     var body: some View {
+        @Bindable var appearance = appearance
+
         SettingsForm {
             Section {
+                SettingsSwitch("Frosted Window Background", isOn: $appearance.usesFrostedWindowBackground)
                 SettingsSwitch("Show EasyTier in Dock", isOn: appearance.showsDockIconBinding)
             } header: {
                 Text("Appearance")
