@@ -407,7 +407,6 @@ struct NetworkSecretField: View {
                 SecureField(secretPlaceholder, text: editableSecret)
             }
         }
-        .textFieldStyle(.roundedBorder)
         .focused($focusedControl, equals: .input)
         .accessibilityLabel(Text("Network secret"))
         .accessibilityValue(Text(secretAccessibilityValue))

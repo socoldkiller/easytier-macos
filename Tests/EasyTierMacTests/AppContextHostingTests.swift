@@ -78,7 +78,8 @@ func settingsPanesRenderWithAppContextEnvironment(tab: EasyTierSettingsTab) {
 }
 
 @MainActor
-@Test func configServerManagedConfigurationRendersInReadOnlyEditor() {
+@Test(arguments: [false, true])
+func configServerManagedConfigurationRendersInReadOnlyEditor(usesFrostedBackdrop: Bool) {
     let appContext = AppContext.preview()
     let config = NetworkConfig(
         instance_id: "11111111-2222-3333-4444-555555555555",
@@ -90,6 +91,7 @@ func settingsPanesRenderWithAppContextEnvironment(tab: EasyTierSettingsTab) {
     )
     let rootView = ConfigEditorView(config: .constant(config), isReadOnly: true)
         .environment(appContext)
+        .environment(\.mainWindowFrostedBackdropEnabled, usesFrostedBackdrop)
     let hostingView = NSHostingView(rootView: rootView)
 
     hostingView.frame = NSRect(x: 0, y: 0, width: 820, height: 720)

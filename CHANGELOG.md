@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.5] — 2026-12-19
+
+### Fixed
+- Hover highlights in the menu bar popover and network list now follow the macOS accent color.
+- Restored translucent fields and removed opaque section backgrounds in the network editor when Frosted Window Background is enabled. The editor keeps native controls when the effect is off or Reduce Transparency is on.
+
 ## [1.5.4] — 2026-11-30
 
 ### Fixed

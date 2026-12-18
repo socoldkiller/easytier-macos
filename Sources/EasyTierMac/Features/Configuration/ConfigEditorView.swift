@@ -49,7 +49,6 @@ struct ConfigEditorView: View {
 extension ConfigEditorView {
     var body: some View {
         configurationScrollView
-        .textFieldStyle(.roundedBorder)
         .environment(
             \.configTextEditingActions,
             ConfigTextEditingActions(
@@ -111,7 +110,7 @@ extension ConfigEditorView {
 
                 advancedDisclosure
             }
-            .padding(18)
+            .modifier(ConfigEditorAppearance())
         }
         .scrollIndicators(.hidden, axes: [.vertical, .horizontal])
         .hideScrollViewScrollers()

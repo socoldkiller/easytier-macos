@@ -37,13 +37,6 @@ enum EasyTierColors {
         highContrastDark: NSColor(red: 0x30/255, green: 0x90/255, blue: 1.0, alpha: 1)
     ))
 
-    static let menuBarSelectedRow = Color(dynamicNSColor(
-        light: NSColor(red: 0x1A/255, green: 0x5E/255, blue: 0xC7/255, alpha: 1),
-        dark: NSColor(red: 0x33/255, green: 0x80/255, blue: 0xE8/255, alpha: 1),
-        highContrastLight: NSColor(red: 0, green: 0x40/255, blue: 0xD0/255, alpha: 1),
-        highContrastDark: NSColor(red: 0x20/255, green: 0x80/255, blue: 1.0, alpha: 1)
-    ))
-
     static let menuBarConnected = Color(dynamicNSColor(
         light: NSColor(red: 0x59/255, green: 0xC7/255, blue: 0x6B/255, alpha: 1),
         dark: NSColor(red: 0x66/255, green: 0xD8/255, blue: 0x78/255, alpha: 1),
@@ -60,7 +53,9 @@ private func dynamicNSColor(
 ) -> NSColor {
     NSColor(name: nil) { appearance in
         let isHighContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        let isDark = appearance.bestMatch(from: [.darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua, .accessibilityHighContrastVibrantDark]) != nil
+        let isDark = appearance.bestMatch(from: [
+            .darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua, .accessibilityHighContrastVibrantDark,
+        ]) != nil
         if isDark {
             return isHighContrast ? highContrastDark : dark
         }
