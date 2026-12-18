@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import importlib.util
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -273,23 +274,53 @@ class BuildContextTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-        self.assertIn(
-            "if: steps.context.outputs.release_channel != 'nightly' "
-            "&& steps.context.outputs.release_channel != 'dev' "
-            "&& github.ref != 'refs/tags/v1.5.4'\n"
-            "        run: make test",
-            workflow,
-        )
+        self.assertIn("scope=$(bash scripts/ci-test-scope.sh)", workflow)
+        self.assertIn("make test-appearance", workflow)
+        self.assertIn("make test-swift", workflow)
+        self.assertIn("run: make test-rust", workflow)
+        self.assertIn("run: make test-packaging test-xcode-project", workflow)
+        self.assertNotIn("github.ref != 'refs/tags/v", workflow)
         self.assertIn(
             "- name: Run signed Data Protection Keychain integration test\n"
             "        if: steps.context.outputs.should_publish == 'true' "
-            "&& github.ref != 'refs/tags/v1.5.4'",
+            "&& steps.tests.outputs.scope != 'appearance'",
             workflow,
         )
         self.assertIn("      - dev\n", workflow)
         self.assertIn("inputs.mode == 'dev'", workflow)
         self.assertIn("brew install cmake protobuf swiftlint", workflow)
         self.assertIn("run: ./scripts/build.sh prune-devs", workflow)
+
+    def test_appearance_scope_compares_all_changes_since_stable(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            def git(*args: str) -> None:
+                subprocess.run(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                     "-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false", *args],
+                    cwd=directory, check=True, stdout=subprocess.DEVNULL,
+                )
+
+            def scope() -> str:
+                return subprocess.check_output(
+                    ["bash", ROOT_DIR / "scripts/ci-test-scope.sh"], cwd=directory, text=True
+                ).strip()
+
+            def add_file(name: str) -> None:
+                path = pathlib.Path(directory) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                git("add", name)
+                git("commit", "-m", name)
+
+            git("init", "-q")
+            add_file("README.md")
+            self.assertEqual(scope(), "full")
+            git("tag", "v1.0.0")
+            add_file("Sources/EasyTierMac/SharedUI/EasyTierColors.swift")
+            self.assertEqual(scope(), "appearance")
+            add_file("Sources/EasyTierShared/NetworkSecretStore.swift")
+            add_file("Sources/EasyTierMac/Application/Shell/MenuBar/MenuBarPalette.swift")
+            self.assertEqual(scope(), "full")
 
     def test_release_fixtures_do_not_inherit_build_context(self) -> None:
         fixture = (

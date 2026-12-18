@@ -146,10 +146,41 @@ jobs:
       - name: Build EasyTier FFI
         run: make ffi
 
-      - name: Run automated tests
-        # One-time exception for the locally tested window appearance patch.
-        if: steps.context.outputs.release_channel != 'nightly' && steps.context.outputs.release_channel != 'dev' && github.ref != 'refs/tags/v1.5.4'
-        run: make test
+      - name: Select test scope
+        id: tests
+        if: steps.context.outputs.release_channel != 'nightly' && steps.context.outputs.release_channel != 'dev'
+        run: |
+          scope=full
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            scope=$(bash scripts/ci-test-scope.sh)
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Test scope: $scope"
+
+      - name: Lint Swift
+        if: steps.tests.outputs.scope != ''
+        timeout-minutes: 5
+        run: make lint
+
+      - name: Run Swift tests
+        if: steps.tests.outputs.scope != ''
+        timeout-minutes: 12
+        run: |
+          if [[ "${{ steps.tests.outputs.scope }}" == appearance ]]; then
+            make test-appearance
+          else
+            make test-swift
+          fi
+
+      - name: Run Rust tests
+        if: steps.tests.outputs.scope == 'full'
+        timeout-minutes: 20
+        run: make test-rust
+
+      - name: Validate packaging and Xcode project
+        if: steps.tests.outputs.scope != ''
+        timeout-minutes: 8
+        run: make test-packaging test-xcode-project
 
       - name: Import Developer ID certificate
         if: steps.context.outputs.should_publish == 'true'
@@ -160,11 +191,12 @@ jobs:
           keychain-password: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
 
       - name: Run signed Data Protection Keychain integration test
-        if: steps.context.outputs.should_publish == 'true' && github.ref != 'refs/tags/v1.5.4'
+        if: steps.context.outputs.should_publish == 'true' && steps.tests.outputs.scope != 'appearance'
+        timeout-minutes: 8
         env:
           EASYTIER_CODESIGN_IDENTITY: ${{ secrets.APPLE_CODESIGN_IDENTITY }}
           APPLE_DEVELOPER_ID_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_PROVISIONING_PROFILE_BASE64 }}
-          EASYTIER_SWIFT_BUILD_DIR: ${{ github.workspace }}/.build/keychain-integration
+          EASYTIER_SWIFT_BUILD_DIR: ${{ github.workspace }}/.build/AppProducts/SwiftBuild
           EASYTIER_KEYCHAIN_TEST_LEGACY_MIGRATION: "0"
           EASYTIER_KEYCHAIN_TEST_ALLOW_HEADLESS_SKIP: "1"
         run: EASYTIER_CODESIGN_KEYCHAIN="$HOME/Library/Keychains/signing_temp.keychain-db" ./scripts/test-keychain-integration.sh

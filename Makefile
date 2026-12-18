@@ -43,6 +43,7 @@ help:
 	@printf '%-24s %s\n' 'make bootstrap' 'Check local Swift/Xcode/Rust/protoc setup.'
 	@printf '%-24s %s\n' 'make ffi' 'Build the isolated EasyTier Core and Gateway FFI archives.'
 	@printf '%-24s %s\n' 'make test-swift' 'Run Swift package tests.'
+	@printf '%-24s %s\n' 'make test-appearance' 'Run Mac UI and network secret regression tests.'
 	@printf '%-24s %s\n' 'make test-rust' 'Run Rust FFI tests.'
 	@printf '%-24s %s\n' 'make test-packaging' 'Run credential-free release pipeline tests.'
 	@printf '%-24s %s\n' 'make test-xcode-project' 'Resolve and validate the native Xcode project.'
@@ -87,7 +88,12 @@ ffi: rust-toolchain-shims
 	./scripts/build-ffi.sh
 
 test-swift:
-	swift test --scratch-path "$(SWIFT_BUILD_DIR)" --configuration release
+	swift test --scratch-path "$(SWIFT_BUILD_DIR)" --configuration release --no-parallel
+
+.PHONY: test-appearance
+test-appearance:
+	swift test --scratch-path "$(SWIFT_BUILD_DIR)" --configuration release --no-parallel \
+		--filter 'EasyTierMacTests|applicationFocusLoss|concurrentSecretReads|saveUsesDataProtectionKeychain|deleteAuthenticatesFresh'
 
 lint:
 	./scripts/run-swiftlint.sh

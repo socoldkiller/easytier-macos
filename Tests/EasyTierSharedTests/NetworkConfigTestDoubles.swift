@@ -98,8 +98,9 @@ final class BlockingNetworkSecretStore: NetworkSecretStore, @unchecked Sendable 
     private var storedReadCount = 0
     private var storedDeleteCount = 0
     private var storedAuthenticationInvalidationCount = 0
-    private var readContinuations: [CheckedContinuation<Void, Never>] = []
-    private var deleteContinuations: [CheckedContinuation<Void, Never>] = []
+    // A timeout can release a gate before the operation arrives. Keep it open for late callers.
+    private var readContinuations: [CheckedContinuation<Void, Never>]? = []
+    private var deleteContinuations: [CheckedContinuation<Void, Never>]? = []
 
     init(secret: String) {
         storedSecret = secret
@@ -131,7 +132,11 @@ final class BlockingNetworkSecretStore: NetworkSecretStore, @unchecked Sendable 
         await withCheckedContinuation { continuation in
             lock.withLock {
                 storedReadCount += 1
-                readContinuations.append(continuation)
+                if readContinuations == nil {
+                    continuation.resume()
+                } else {
+                    readContinuations?.append(continuation)
+                }
             }
         }
         return storedSecret
@@ -144,7 +149,11 @@ final class BlockingNetworkSecretStore: NetworkSecretStore, @unchecked Sendable 
         await withCheckedContinuation { continuation in
             lock.withLock {
                 storedDeleteCount += 1
-                deleteContinuations.append(continuation)
+                if deleteContinuations == nil {
+                    continuation.resume()
+                } else {
+                    deleteContinuations?.append(continuation)
+                }
             }
         }
     }
@@ -157,18 +166,16 @@ final class BlockingNetworkSecretStore: NetworkSecretStore, @unchecked Sendable 
 
     func releaseReads() {
         let continuations = lock.withLock {
-            let continuations = readContinuations
-            readContinuations.removeAll()
-            return continuations
+            defer { readContinuations = nil }
+            return readContinuations ?? []
         }
         continuations.forEach { $0.resume() }
     }
 
     func releaseDeletes() {
         let continuations = lock.withLock {
-            let continuations = deleteContinuations
-            deleteContinuations.removeAll()
-            return continuations
+            defer { deleteContinuations = nil }
+            return deleteContinuations ?? []
         }
         continuations.forEach { $0.resume() }
     }
