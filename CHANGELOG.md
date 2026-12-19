@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.6] — 2026-12-19
+
+### Changed
+- The sidebar scrollbar is thinner and keeps its full drag area.
+- Sidebar and service search fields now match the frosted fields in the network editor. Press Command-F to focus sidebar search.
+- The workspace switcher fits its icons, leaving more room for actions in narrow windows. On macOS 26 and later, only the selected tab keeps a background.
+
 ## [1.5.5] — 2026-12-19
 
 ### Fixed

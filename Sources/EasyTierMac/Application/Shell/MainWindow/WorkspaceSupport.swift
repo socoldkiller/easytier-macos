@@ -1,4 +1,3 @@
-@preconcurrency import AppKit
 import EasyTierShared
 import SwiftUI
 
@@ -7,11 +6,11 @@ struct TOMLPresentation: Identifiable {
     var mode: TOMLSheet.Mode
     var text: String
 }
+
 struct WorkspaceTabPicker: View {
     @Binding var selection: WorkspaceTab
     var tabs: [WorkspaceTab]
 
-    private static let preferredWidth: CGFloat = 360
     var body: some View {
         Picker("Workspace", selection: $selection) {
             ForEach(tabs) { tab in
@@ -22,7 +21,7 @@ struct WorkspaceTabPicker: View {
         .pickerStyle(.segmented)
         .controlSize(.regular)
         .labelsHidden()
-        .frame(width: Self.preferredWidth)
+        .fixedSize()
         .help("Switch workspace view")
         .accessibilityLabel(Text("Workspace"))
     }
@@ -163,84 +162,6 @@ extension Array where Element == SearchResultField {
                 SearchQuery(token).matches([field.searchValue])
             }
         }
-    }
-}
-
-struct SearchKeyboardBridge: NSViewRepresentable {
-    nonisolated(unsafe) var isActive: Bool
-    nonisolated(unsafe) var onUp: () -> Void
-    nonisolated(unsafe) var onDown: () -> Void
-    nonisolated(unsafe) var onReturn: () -> Void
-
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView(frame: .zero)
-        context.coordinator.view = view
-        context.coordinator.installMonitor()
-        return view
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.parent = self
-        context.coordinator.view = nsView
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(parent: self)
-    }
-
-    final class Coordinator {
-        nonisolated(unsafe) var parent: SearchKeyboardBridge
-        nonisolated(unsafe) weak var view: NSView?
-        private var monitor: Any?
-
-        init(parent: SearchKeyboardBridge) {
-            self.parent = parent
-        }
-
-        deinit {
-            if let monitor {
-                NSEvent.removeMonitor(monitor)
-            }
-        }
-
-        func installMonitor() {
-            guard monitor == nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                self?.handle(event) ?? event
-            }
-        }
-
-        private func handle(_ event: NSEvent) -> NSEvent? {
-            guard parent.isActive else { return event }
-            guard !event.modifierFlags.containsAny(of: [.command, .option, .control]) else {
-                return event
-            }
-
-            switch event.keyCode {
-            case Self.upArrowKeyCode:
-                parent.onUp()
-                return nil
-            case Self.downArrowKeyCode:
-                parent.onDown()
-                return nil
-            case Self.returnKeyCode, Self.keypadEnterKeyCode:
-                parent.onReturn()
-                return nil
-            default:
-                return event
-            }
-        }
-
-        private static let returnKeyCode: UInt16 = 36
-        private static let keypadEnterKeyCode: UInt16 = 76
-        private static let downArrowKeyCode: UInt16 = 125
-        private static let upArrowKeyCode: UInt16 = 126
-    }
-}
-
-private extension NSEvent.ModifierFlags {
-    func containsAny(of flags: NSEvent.ModifierFlags) -> Bool {
-        !intersection(flags).isEmpty
     }
 }
 

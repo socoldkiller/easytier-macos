@@ -4,66 +4,30 @@ import SwiftUI
 
 extension MainWindowView {
     var sidebar: some View {
-
-        return Group {
-            if networkSearchQuery.isEmpty {
-                List(selection: $selectedConfigIDLocal) {
-                    Section {
-                        ForEach(store.presentedConfigs) { stored in
-                            NetworkRow(stored: stored, state: connectionState(for: stored))
-                                .tag(stored.id as String?)
-                        }
-                    } header: {
-                        Color.clear
-                            .frame(height: Self.sidebarTopClearance)
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
-                            .accessibilityHidden(true)
-                    }
-                }
-            } else {
-                List(selection: $selectedSearchResultID) {
-                    Section("Search Results") {
-                        if networkSearchResults.isEmpty {
-                            Label("No results", systemImage: "magnifyingglass")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .padding(.vertical, 6)
-                        } else {
-                            ForEach(networkSearchResults) { result in
-                                NetworkSearchResultRow(result: result)
-                                    .contentShape(Rectangle())
-                                    .tag(result.id)
-                                    .onTapGesture {
-                                        selectSearchResult(result)
-                                    }
-                            }
-                        }
-                    }
-                }
+        VStack(spacing: 0) {
+            WorkspaceSearchField(
+                text: $networkSearchText,
+                prompt: "Search everything",
+                focusShortcut: KeyboardShortcut("f")
+            )
+            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                guard !networkSearchQuery.isEmpty,
+                      press.modifiers.isDisjoint(with: [.command, .option, .control]) else { return .ignored }
+                moveSelectedSearchResult(by: press.key == .upArrow ? -1 : 1)
+                return .handled
             }
+            .onSubmit(openSelectedSearchResult)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            sidebarList
+                .listStyle(.sidebar)
         }
-        .searchable(
-            text: $networkSearchText,
-            placement: .sidebar,
-            prompt: "Search everything"
-        )
         .onChange(of: networkSearchText) { _, _ in
             selectDefaultSearchResult()
         }
         .onChange(of: networkSearchQuery.isEmpty ? [] : networkSearchResultIDs) { _, ids in
             reconcileSearchSelection(with: ids)
         }
-        .background {
-            SearchKeyboardBridge(
-                isActive: !networkSearchQuery.isEmpty,
-                onUp: { moveSelectedSearchResult(by: -1) },
-                onDown: { moveSelectedSearchResult(by: 1) },
-                onReturn: openSelectedSearchResult
-            )
-        }
-        .scrollIndicators(.hidden, axes: [.vertical, .horizontal])
-        .hideScrollViewScrollers()
         .easyTierSafeAreaBar(edge: .bottom) {
             HStack {
                 Button {
@@ -110,8 +74,59 @@ extension MainWindowView {
         .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
     }
 
+    @ViewBuilder
+    private var sidebarList: some View {
+        if networkSearchQuery.isEmpty {
+            List(selection: $selectedConfigIDLocal) {
+                Section {
+                    ForEach(store.presentedConfigs) { stored in
+                        NetworkRow(stored: stored, state: connectionState(for: stored))
+                            .tag(stored.id as String?)
+                    }
+                } header: {
+                    Color.clear
+                        .frame(height: Self.sidebarTopClearance)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .accessibilityHidden(true)
+                }
+            }
+            .sidebarScrollIndicators()
+        } else {
+            List(selection: $selectedSearchResultID) {
+                Section("Search Results") {
+                    if networkSearchResults.isEmpty {
+                        Label("No results", systemImage: "magnifyingglass")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 6)
+                    } else {
+                        ForEach(networkSearchResults) { result in
+                            NetworkSearchResultRow(result: result)
+                                .contentShape(Rectangle())
+                                .tag(result.id)
+                                .onTapGesture {
+                                    selectSearchResult(result)
+                                }
+                        }
+                    }
+                }
+            }
+            .sidebarScrollIndicators()
+        }
+    }
+
     @ToolbarContentBuilder
     var toolbar: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            workspaceToolbar.sharedBackgroundVisibility(.hidden)
+        } else {
+            workspaceToolbar
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var workspaceToolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             WorkspaceTabPicker(selection: $selectedTabLocal, tabs: allowedWorkspaceTabs)
         }
@@ -211,10 +226,6 @@ extension MainWindowView {
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
-        }
-
-        if #available(macOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .primaryAction)
         }
 
         ToolbarItem(placement: .primaryAction) {

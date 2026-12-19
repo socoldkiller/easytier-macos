@@ -2,6 +2,11 @@ import AppKit
 import SwiftUI
 
 extension View {
+    func sidebarScrollIndicators() -> some View {
+        scrollIndicators(.automatic, axes: .vertical)
+            .hideScrollViewScrollers(vertical: false)
+    }
+
     func hideScrollViewScrollers(vertical: Bool = true, horizontal: Bool = true) -> some View {
         let axes = hiddenScrollIndicatorAxes(vertical: vertical, horizontal: horizontal)
         return scrollIndicators(.hidden, axes: axes)
@@ -90,7 +95,7 @@ private final class ScrollerHidingView: NSView {
 private extension NSView {
     func hideScrollers(axes: Axis.Set) {
         if let scrollView = self as? NSScrollView {
-            scrollView.applyHiddenScrollers(axes: axes)
+            scrollView.applyScrollerVisibility(hiding: axes)
         }
 
         for subview in subviews {
@@ -99,11 +104,41 @@ private extension NSView {
     }
 }
 
-private extension NSScrollView {
-    func applyHiddenScrollers(axes: Axis.Set) {
+final class SidebarScroller: NSScroller {
+    override class var isCompatibleWithOverlayScrollers: Bool { true }
+
+    // Keep the native knob geometry for dragging and page clicks.
+    var visibleKnobRect: NSRect {
+        let knob = rect(for: .knob)
+        let width: CGFloat = scrollerStyle == .overlay ? 3 : 4
+        return knob.insetBy(dx: max(0, (knob.width - width) / 2), dy: 0)
+    }
+
+    override func drawKnob() {
+        let rect = visibleKnobRect
+        guard !rect.isEmpty else { return }
+        let radius = rect.width / 2
+        let color = isHighlighted ? NSColor.secondaryLabelColor : .tertiaryLabelColor
+        color.setFill()
+        NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+    }
+
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
+}
+
+extension NSScrollView {
+    func applyScrollerVisibility(hiding axes: Axis.Set) {
         autohidesScrollers = true
 
-        if axes.contains(.vertical) {
+        // Window-wide passes also reach the sidebar. Let AppKit manage its vertical indicator.
+        if (documentView as? NSTableView)?.effectiveStyle == .sourceList {
+            if let scroller = verticalScroller, !(scroller is SidebarScroller) {
+                let sidebarScroller = SidebarScroller(frame: scroller.frame)
+                sidebarScroller.controlSize = .small
+                verticalScroller = sidebarScroller
+                reflectScrolledClipView(contentView)
+            }
+        } else if axes.contains(.vertical) {
             hasVerticalScroller = false
             verticalScroller?.isHidden = true
         }
