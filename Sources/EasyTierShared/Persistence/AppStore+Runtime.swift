@@ -161,6 +161,7 @@ extension EasyTierAppStore {
             runtimeSession.setPendingStartAfterApproval(Self.configWithoutNetworkSecret(cleanConfig))
             throw error
         }
+        let toml = try await runtimeTOML(for: cleanConfig)
         if let runningInstance {
             try await persistRuntimeHostname(from: runningInstance, forConfigID: config.instance_id)
             try await runtimeClient.stop(instanceNames: [runningInstance.name])
@@ -168,7 +169,7 @@ extension EasyTierAppStore {
             runtimeSession.clearPendingStart(for: config)
         }
         guard !isQuitting else { return }
-        try await runtimeClient.run(toml: try encodedTOML(for: cleanConfig))
+        try await runtimeClient.run(toml: toml)
         runtimeSession.recordPendingStart(for: config)
         log("Recovery start requested for \(config.network_name) after system wake.")
     }

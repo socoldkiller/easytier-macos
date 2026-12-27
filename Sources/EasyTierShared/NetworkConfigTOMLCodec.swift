@@ -23,14 +23,29 @@ public enum NetworkConfigTOMLCodec {
         magicDNSSettings: MagicDNSSettings? = nil,
         mode: NetworkConfigTOMLEncodingMode = .runtime
     ) throws -> String {
+        try encode(config, magicDNSSettings: magicDNSSettings, mode: mode, privateKey: nil)
+    }
+
+    static func encode(
+        _ config: NetworkConfig,
+        magicDNSSettings: MagicDNSSettings?,
+        mode: NetworkConfigTOMLEncodingMode,
+        privateKey: String?
+    ) throws -> String {
+        if mode == .runtime, config.secure_mode?.enabled == true, privateKey == nil {
+            throw SecureModeKeyError.missing
+        }
+        let normalized = config.normalized()
+        try NetworkConfigValidator.validatePeerKeys(normalized)
         let encoder = TOMLEncoder()
         encoder.outputFormatting = [.prettyPrinted]
 
         let toml = try encoder.encodeToString(
             EasyTierTOMLDocument(
-                config.normalized(),
+                normalized,
                 magicDNSSettings: magicDNSSettings,
-                mode: mode
+                mode: mode,
+                privateKey: privateKey
             )
         )
         return toml.hasSuffix("\n") ? toml : toml + "\n"
@@ -41,6 +56,18 @@ public enum NetworkConfigTOMLCodec {
         let config = try document.networkConfig().normalized()
         try NetworkConfigValidator.validate(config)
         return config
+    }
+
+    static func decodeImport(_ toml: String) throws -> (NetworkConfig, SecureModeIdentity?, NetworkConfigTOMLMetadata) {
+        let document = try TOMLDecoder().decode(EasyTierTOMLDocument.self, from: toml)
+        var config = try document.networkConfig().normalized()
+        try NetworkConfigValidator.validate(config)
+        var identity: SecureModeIdentity?
+        if let mode = document.secure_mode, mode.enabled || mode.local_private_key != nil || mode.local_public_key != nil {
+            identity = try SecureModeIdentity(privateKey: mode.local_private_key, expectedPublicKey: mode.local_public_key)
+            config.secure_mode?.local_public_key = identity?.publicKey
+        }
+        return (config, identity, NetworkConfigTOMLMetadata(magicDNSSuffix: document.dns?.domain))
     }
 
     public static func metadata(from toml: String) throws -> NetworkConfigTOMLMetadata {
@@ -66,6 +93,8 @@ private struct EasyTierTOMLDocument: Codable {
     var instance_name: String?
     var instance_id: String?
     var dhcp: Bool?
+    var dhcpv6: Bool?
+    var secure_mode: SecureModeTOML?
     var ipv4: String?
     var ipv6_public_addr_auto: Bool?
     var hostname: String?
@@ -86,15 +115,20 @@ private struct EasyTierTOMLDocument: Codable {
     init(
         _ config: NetworkConfig,
         magicDNSSettings: MagicDNSSettings? = nil,
-        mode: NetworkConfigTOMLEncodingMode = .runtime
+        mode: NetworkConfigTOMLEncodingMode,
+        privateKey: String?
     ) {
         instance_name = config.network_name.isEmpty ? config.instance_id : config.network_name
         instance_id = config.instance_id
         dhcp = config.dhcp
+        dhcpv6 = config.dhcpv6
+        secure_mode = config.secure_mode.map {
+            SecureModeTOML(enabled: $0.enabled, local_public_key: $0.local_public_key, local_private_key: privateKey)
+        }
         ipv4 = (!config.dhcp && !config.virtual_ipv4.isEmpty) ? config.virtual_ipv4 : nil
         ipv6_public_addr_auto = config.ipv6_public_addr_auto == true ? true : nil
         hostname = config.hostname?.nilIfEmpty
-        listeners = config.listener_urls.nilIfEmpty
+        listeners = config.listener_urls
         mapped_listeners = config.mapped_listeners.nilIfEmpty
         routes = (config.enable_manual_routes && !config.routes.isEmpty) ? config.routes : nil
         exit_nodes = config.exit_nodes.nilIfEmpty
@@ -103,9 +137,9 @@ private struct EasyTierTOMLDocument: Codable {
         socks5_proxy = config.enable_socks5 == true ? "socks5://127.0.0.1:\(config.socks5_port)" : nil
         network_identity = NetworkIdentityTOML(
             network_name: config.network_name,
-            network_secret: mode == .runtime ? (config.network_secret ?? "") : config.network_secret
+            network_secret: mode == .runtime && config.secure_mode?.enabled != true ? (config.network_secret ?? "") : config.network_secret
         )
-        peer = config.peer_urls.nilIfEmpty?.map { PeerTOML(uri: $0) }
+        peer = config.peer_urls.nilIfEmpty?.map { PeerTOML(uri: $0, peer_public_key: config.peer_public_keys?[$0]) }
         proxy_network = config.proxy_cidrs.nilIfEmpty?.map {
             ProxyNetworkTOML(cidr: $0, mapped_cidr: nil, allow: ["tcp", "udp", "icmp"])
         }
@@ -131,6 +165,10 @@ private struct EasyTierTOMLDocument: Codable {
 
         if let instance_id { config.instance_id = instance_id }
         if let dhcp { config.dhcp = dhcp }
+        config.dhcpv6 = dhcpv6
+        config.secure_mode = secure_mode.map {
+            SecureModeSettings(enabled: $0.enabled, local_public_key: $0.local_public_key)
+        }
         if let hostname { config.hostname = hostname }
         if let ipv6_public_addr_auto { config.ipv6_public_addr_auto = ipv6_public_addr_auto }
         if let listeners { config.listener_urls = listeners }
@@ -158,6 +196,16 @@ private struct EasyTierTOMLDocument: Codable {
         }
 
         config.peer_urls = peer?.map(\.uri) ?? []
+        var pins = [String: String]()
+        for node in peer ?? [] {
+            guard let key = node.peer_public_key else { continue }
+            let uri = node.uri.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let existing = pins[uri], existing != key {
+                throw TOMLCodecError.invalidValue("Conflicting public keys for the same peer.")
+            }
+            pins[uri] = key
+        }
+        config.peer_public_keys = pins.isEmpty ? nil : pins
         config.proxy_cidrs = proxy_network?.map(\.cidr) ?? []
 
         if let socks5_proxy {
@@ -208,8 +256,15 @@ private struct NetworkIdentityTOML: Codable {
     var network_secret: String?
 }
 
+private struct SecureModeTOML: Codable {
+    var enabled: Bool
+    var local_public_key: String?
+    var local_private_key: String?
+}
+
 private struct PeerTOML: Codable {
     var uri: String
+    var peer_public_key: String?
 }
 
 private struct ProxyNetworkTOML: Codable {

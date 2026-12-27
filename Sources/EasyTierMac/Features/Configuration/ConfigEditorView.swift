@@ -99,12 +99,20 @@ extension ConfigEditorView {
                             keychainEnabled: !isRemote && !isReadOnly
                         )
                     }
+                    if !isRemote && !isReadOnly {
+                        SecureModeFields(config: $config).id(config.id)
+                    }
                 }
                 .disabled(isRemote || isReadOnly)
                 .help(networkIdentityHelp)
 
                 CardSection("Peers") {
-                    StringListEditor(title: "Initial nodes", placeholder: "tcp://host:11010", values: $config.peer_urls)
+                    StringListEditor(
+                        title: "Initial nodes",
+                        placeholder: "tcp://host:11010",
+                        values: $config.peer_urls,
+                        publicKeys: !isRemote && config.secure_mode?.enabled == true ? $config.peer_public_keys : nil
+                    )
                 }
                 .disabled(isReadOnly)
 
@@ -283,6 +291,9 @@ extension ConfigEditorView {
                 FlagGroup("Transport", systemImage: "network") {
                     FlagList {
                         FlagToggle("Use smoltcp", isOn: optionalBool($config.use_smoltcp, defaultValue: false))
+                        if !isRemote {
+                            FlagToggle("DHCPv6", isOn: optionalBool($config.dhcpv6, defaultValue: false))
+                        }
                         FlagToggle("Auto public IPv6", isOn: optionalBool($config.ipv6_public_addr_auto, defaultValue: false))
                         FlagToggle("KCP proxy", isOn: optionalBool($config.enable_kcp_proxy, defaultValue: false))
                         FlagToggle("Disable KCP input", isOn: optionalBool($config.disable_kcp_input, defaultValue: false))
@@ -417,6 +428,7 @@ extension ConfigEditorView {
         if config.multi_thread == false { return true }
         if config.enable_magic_dns == true { return true }
         if config.enable_private_mode == true { return true }
+        if config.dhcpv6 == true { return true }
         if config.disable_ipv6 == true { return true }
         if config.bind_device == false { return true }
         if config.disable_encryption == true { return true }

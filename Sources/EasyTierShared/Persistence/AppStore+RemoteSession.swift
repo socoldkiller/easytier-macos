@@ -352,6 +352,7 @@ extension EasyTierAppStore {
                 mode: .export
             )
         }
+        let generation = networkSecretAccessGeneration
         let config: NetworkConfig
         if let networkSecretInput = normalizedNetworkSecretInput(networkSecretInput) {
             let authenticationGeneration = networkSecretAccessGeneration
@@ -375,10 +376,20 @@ extension EasyTierAppStore {
                 useSessionCache: false
             )
         }
+        var privateKey: String?
+        if config.secureModeAccount != nil {
+            // A saved password read or an explicit draft export already authenticated.
+            if config.network_secret?.nilIfEmpty == nil {
+                try await networkSecretStore.authenticate(for: config, purpose: .export)
+            }
+            privateKey = try await secureModePrivateKey(for: config)
+        }
+        guard generation == networkSecretAccessGeneration else { throw CancellationError() }
         return try NetworkConfigTOMLCodec.encode(
             config,
             magicDNSSettings: magicDNSSettings,
-            mode: .export
+            mode: .export,
+            privateKey: privateKey
         )
     }
 
@@ -388,25 +399,28 @@ extension EasyTierAppStore {
             return
         }
         do {
-            let metadata = try NetworkConfigTOMLCodec.metadata(from: toml)
-            var config = try NetworkConfigTOMLCodec.decode(toml)
+            let (decoded, identity, metadata) = try NetworkConfigTOMLCodec.decodeImport(toml)
+            var config = decoded
             if configs.contains(where: { $0.id == config.instance_id }) {
                 config.instance_id = UUID().uuidString.lowercased()
             }
-            var state = try stateForStorage()
-            if let suffix = metadata.magicDNSSuffix?.nilIfEmpty {
-                let importedSettings = try MagicDNSSettings(dnsSuffix: suffix)
-                if importedSettings != state.magicDNSSettings {
-                    state.magicDNSSettings = importedSettings
-                    recordNotice("Detected custom Magic DNS suffix \(importedSettings.dnsSuffix); saved it as this Mac's Magic DNS suffix.")
+            let settings = try metadata.magicDNSSuffix?.nilIfEmpty.map { try MagicDNSSettings(dnsSuffix: $0) }
+            try await commitWithIdentity(identity, for: config) {
+                let imported = try await configsWithSecretsStored([config])[0]
+                guard allowsLocalConfigurationMutation, !configs.contains(where: { $0.id == imported.id }) else {
+                    throw CancellationError()
                 }
+                var state = try stateForStorage()
+                if let settings, settings != state.magicDNSSettings {
+                    state.magicDNSSettings = settings
+                    recordNotice("Detected custom Magic DNS suffix \(settings.dnsSuffix); saved it as this Mac's Magic DNS suffix.")
+                }
+                state.configs.append(imported)
+                state.selectedConfigID = imported.id
+                try await commitPersistenceState(state)
             }
-            let imported = try await configsWithSecretsStored([config])[0]
-            state.configs.append(imported)
-            state.selectedConfigID = imported.id
-            try await commitPersistenceState(state)
             selectedTab = .config
-            log("Imported \(imported.network_name).")
+            log("Imported \(config.network_name).")
         } catch {
             let message = Self.errorMessage(for: error, toml: toml)
             setLastError(message, kind: Self.lastErrorKind(for: error))

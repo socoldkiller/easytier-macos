@@ -143,39 +143,17 @@ The bundled EasyTier submodule is `v2.7.2` at commit
 before `v2.6.0`, so the bundled Rust core already contains the protocol and
 credential-management RPC.
 
-The native macOS configuration layer does not yet expose the complete feature:
+The local network editor supports shared-secret networks and device credentials.
+For credential joins, import the issued X25519 private key and leave the network
+secret empty. A locally generated key needs authorization from the network.
+Each initial peer can have a pinned public key.
 
-- `NetworkConfig` contains `network_secret` and `credential_file`, but no
-  `secure_mode` configuration or join credential.
-- `NetworkConfigTOMLCodec` does not encode/decode `[secure_mode]`.
-- Peers are represented as `[String]`, so `[[peer]].peer_public_key` cannot be
-  preserved or edited.
-- The UI's current `Disable encryption` flag controls the legacy
-  `flags.enable_encryption` setting; it is not Secure Mode.
-- The app already stores `network_secret` in Keychain, which is the right pattern
-  to extend to stable node private keys and credential secrets.
+SQLite keeps the enabled flag, local public key and peer pins. The app stores
+the private key separately in the Data Protection Keychain, scoped to the local
+instance ID and public key. Reads disallow interaction. A missing key or locked
+keychain stops connection setup before an existing instance is stopped.
+Default exports omit private keys. An authenticated plaintext export is needed
+to move the identity without the original provisioning file.
 
-Relevant project files:
-
-- `Sources/EasyTierShared/Models/NetworkModels.swift`
-- `Sources/EasyTierShared/NetworkConfigTOMLCodec.swift`
-- `Sources/EasyTierMac/Features/Configuration/ConfigEditorView.swift`
-- `Sources/EasyTierShared/NetworkSecretStore.swift`
-
-## Recommended product decomposition
-
-Treat this as a security feature family rather than one checkbox:
-
-1. **Secure transport for regular nodes**: add `[secure_mode].enabled` while
-   retaining `network_secret`. This is the smallest usable increment.
-2. **Authenticated shared nodes**: add stable local identity-key storage and a
-   structured peer model with `peer_public_key` pinning. The UI must clearly warn
-   that an unpinned public relay is encrypted but unauthenticated.
-3. **Temporary-node join**: support credential input as a mutually exclusive
-   alternative to `network_secret`, stored in Keychain.
-4. **Credential administration**: generate, list, revoke, show expiry, configure
-   ACL groups/relay/proxy permissions, and persist the admin credential database
-   through a helper-owned path.
-
-Calling only step 1 "full Secure Mode support" would be misleading because it
-omits the two features that solve shared-node impersonation and password sharing.
+The local editor handles joining networks. Issuing, listing and revoking other
+devices' credentials remains an upstream administration task.

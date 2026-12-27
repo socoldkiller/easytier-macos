@@ -354,3 +354,25 @@ private final class RecordingNetworkSecretKeychainClient: NetworkSecretKeychainC
         return deleteResults.isEmpty ? errSecItemNotFound : deleteResults.removeFirst()
     }
 }
+
+@Test func secureModeKeychainUsesNoninteractiveDeviceOnlyAccessAndFailsWhenLocked() async throws {
+    let keychain = RecordingNetworkSecretKeychainClient()
+    let key = Data(repeating: 7, count: 32)
+    keychain.copyResults = [(errSecSuccess, key as CFData), (errSecInteractionNotAllowed, nil)]
+    let store = SecureModeKeyStore(service: "test.secure-mode", keychain: keychain)
+    #expect(try await store.insert(key, account: "fixture"))
+    #expect(try await store.read(account: "fixture") == key)
+    do {
+        _ = try await store.read(account: "fixture")
+        Issue.record("Expected locked Keychain to reject the read")
+    } catch SecureModeKeyError.locked {}
+    try await store.remove(account: "fixture")
+    #expect(keychain.copyContextInteractionBlocked == [true, true])
+    let attributes = try #require(keychain.addQueries.first)
+    #expect(attributes[kSecAttrAccessible as String] as? String == kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
+    for query in keychain.allQueries {
+        #expect(query[kSecUseDataProtectionKeychain as String] as? Bool == true)
+        #expect(query[kSecAttrSynchronizable as String] as? Bool == false)
+        #expect((query[kSecUseAuthenticationContext as String] as? LAContext)?.interactionNotAllowed == true)
+    }
+}

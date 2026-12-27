@@ -167,10 +167,6 @@ extension EasyTierAppStore {
         config.instance_id
     }
 
-    func encodedTOML(for config: NetworkConfig) throws -> String {
-        try NetworkConfigTOMLCodec.encode(config, magicDNSSettings: magicDNSSettings)
-    }
-
     func uniquelyMatchedInstance(named networkName: String) -> NetworkInstance? {
         let matchingConfigs = configs.filter { $0.network_name == networkName }
         guard matchingConfigs.count <= 1 else { return nil }
@@ -285,6 +281,12 @@ extension EasyTierAppStore {
     }
 
     static func errorMessage(for error: Error, toml: String? = nil) -> String {
+        if toml?.contains("local_private_key") == true, error is TOMLDecodingError || error is DecodingError {
+            if let decoding = error as? TOMLDecodingError, case let .invalidSyntax(line, column, _) = decoding {
+                return "Invalid TOML at line \(line), column \(column)."
+            }
+            return "Invalid TOML. Check the Secure Mode fields and their types."
+        }
         if let tomlError = error as? TOMLDecodingError {
             let message = tomlError.description
             if case let .invalidSyntax(line, column, _) = tomlError,

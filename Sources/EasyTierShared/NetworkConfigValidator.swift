@@ -25,6 +25,7 @@ public enum NetworkConfigValidator {
             validateRange(normalized.network_length, field: "Virtual IPv4 prefix", range: 1...32, issues: &issues)
         }
 
+        try validatePeerKeys(normalized)
         validateURLs(normalized.peer_urls, field: "Initial nodes", issues: &issues)
         validateURLs(normalized.listener_urls, field: "Listeners", issues: &issues)
         validateURLs(normalized.mapped_listeners, field: "Mapped listeners", issues: &issues)
@@ -61,6 +62,14 @@ public enum NetworkConfigValidator {
 
         if !issues.isEmpty {
             throw NetworkConfigValidationError.issues(issues)
+        }
+    }
+
+    static func validatePeerKeys(_ normalized: NetworkConfig) throws {
+        for uri in normalized.peer_urls {
+            if let key = normalized.peer_public_keys?[uri], Data(base64Encoded: key)?.count != 32 {
+                throw NetworkConfigValidationError.issues(["Peer public keys must be 32 bytes encoded in Base64."])
+            }
         }
     }
 

@@ -643,6 +643,19 @@ struct StringListEditor: View {
     var placeholder: String
     @Binding var values: [String]
     var defaultNewValue: ([String]) -> String = { _ in "" }
+    var publicKeys: Binding<[String: String]?>?
+
+    private func updatePeer(at index: Int, to value: String?) {
+        guard values.indices.contains(index) else { return }
+        let previous = values[index].trimmingCharacters(in: .whitespacesAndNewlines)
+        if let value { values[index] = value } else { values.remove(at: index) }
+        guard let publicKeys, var pins = publicKeys.wrappedValue, let key = pins[previous] else { return }
+        if !values.contains(previous) { pins[previous] = nil }
+        if let uri = value?.trimmingCharacters(in: .whitespacesAndNewlines), !uri.isEmpty {
+            pins[uri] = pins[uri] ?? key
+        }
+        publicKeys.wrappedValue = pins.isEmpty ? nil : pins
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -663,15 +676,14 @@ struct StringListEditor: View {
                     TextField(placeholder, text: Binding(
                         get: { values.indices.contains(index) ? values[index] : "" },
                         set: { newValue in
-                            guard values.indices.contains(index) else { return }
-                            values[index] = newValue
+                            updatePeer(at: index, to: newValue)
                         }
                     ))
                     .commitsConfigTextOnFocusLoss()
                     Button(role: .destructive) {
                         guard values.indices.contains(index) else { return }
-                        _ = withAnimation(EasyTierMotion.content(reduceMotion: reduceMotion)) {
-                            values.remove(at: index)
+                        withAnimation(EasyTierMotion.content(reduceMotion: reduceMotion)) {
+                            updatePeer(at: index, to: nil)
                         }
                     } label: {
                         Image(systemName: "minus.circle")
@@ -680,6 +692,20 @@ struct StringListEditor: View {
                     .accessibilityLabel(Text("Remove entry \(index + 1)"))
                 }
                 .transition(reduceMotion ? .opacity : .easyTierSlideFade(edge: .top, distance: 6))
+                if let publicKeys, values.indices.contains(index) {
+                    let uri = values[index].trimmingCharacters(in: .whitespacesAndNewlines)
+                    TextField("Optional peer public key (Base64)", text: Binding(
+                        get: { publicKeys.wrappedValue?[uri] ?? "" },
+                        set: { value in
+                            var pins = publicKeys.wrappedValue ?? [:]
+                            pins[uri] = value.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+                            publicKeys.wrappedValue = pins.isEmpty ? nil : pins
+                        }
+                    ))
+                    .disabled(uri.isEmpty)
+                    .commitsConfigTextOnFocusLoss()
+                    .padding(.leading, 16)
+                }
             }
         }
         .padding(.vertical, 3)

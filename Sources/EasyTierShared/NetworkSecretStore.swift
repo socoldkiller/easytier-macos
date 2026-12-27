@@ -201,7 +201,7 @@ protocol NetworkSecretKeychainClient: Sendable {
     func delete(_ query: [String: Any]) -> OSStatus
 }
 
-private struct SystemNetworkSecretKeychainClient: NetworkSecretKeychainClient {
+struct SystemNetworkSecretKeychainClient: NetworkSecretKeychainClient {
     func add(_ attributes: [String: Any]) -> OSStatus {
         SecItemAdd(attributes as CFDictionary, nil)
     }

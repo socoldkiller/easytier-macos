@@ -83,6 +83,7 @@ extension EasyTierAppStore {
             state.selectedConfigID = state.configs.isEmpty ? nil : state.configs[nextIndex].id
             do {
                 try await commitPersistenceState(state)
+                if let account = config.secureModeAccount { await removeSecureModeKey(account: account) }
                 runtimeSession.clearConfigTracking(for: config)
                 runtimeSession.clearPendingStart(for: config)
                 log("Deleted \(config.network_name).")
@@ -100,6 +101,10 @@ extension EasyTierAppStore {
     ) async throws {
         guard allowsLocalConfigurationMutation else { return }
         guard let index = configs.firstIndex(where: { $0.id == id }) else { return }
+        guard config.id == id, configs[index].secure_mode?.local_public_key == config.secure_mode?.local_public_key else {
+            throw SecureModeKeyError.mismatch
+        }
+        try NetworkConfigValidator.validatePeerKeys(config.normalized())
         let sanitized = Self.configWithoutNetworkSecret(config)
         if saveImmediately {
             var state = try stateForStorage()
@@ -193,7 +198,7 @@ extension EasyTierAppStore {
                 throw error
             }
             guard !isQuitting else { return }
-            try await runtimeClient.run(toml: try encodedTOML(for: cleanConfig))
+            try await runtimeClient.run(toml: try await runtimeTOML(for: cleanConfig))
             runtimeSession.recordPendingStart(for: config)
             log("Start requested for \(config.network_name).")
         }
@@ -235,7 +240,7 @@ extension EasyTierAppStore {
                     purpose: .run,
                     reason: "Use the network secret to start \(config.network_name) after helper approval."
                 )
-                try await runtimeClient.run(toml: try encodedTOML(for: keychainConfig))
+                try await runtimeClient.run(toml: try await runtimeTOML(for: keychainConfig))
                 runtimeSession.recordPendingStart(for: config)
                 log("Start requested for \(config.network_name) after helper approval.")
             }
@@ -351,13 +356,14 @@ extension EasyTierAppStore {
                     runtimeSession.setPendingStartAfterApproval(Self.configWithoutNetworkSecret(cleanConfig))
                     throw error
                 }
-                try await runtimeClient.validate(toml: try encodedTOML(for: cleanConfig))
+                let toml = try await runtimeTOML(for: cleanConfig)
+                try await runtimeClient.validate(toml: toml)
                 guard !isQuitting else { return }
                 try await runtimeClient.stop(instanceNames: [instance.name])
                 runtimeSession.clearTrafficTracking(instanceName: instance.name)
                 runtimeSession.clearPendingStart(for: config)
                 guard !isQuitting else { return }
-                try await runtimeClient.run(toml: try encodedTOML(for: cleanConfig))
+                try await runtimeClient.run(toml: toml)
                 runtimeSession.recordPendingStart(for: config)
                 log("Restart requested for \(config.network_name).")
             }

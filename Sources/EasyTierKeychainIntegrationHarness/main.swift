@@ -1,3 +1,4 @@
+import CryptoKit
 import EasyTierShared
 import Foundation
 import LocalAuthentication
@@ -20,10 +21,27 @@ struct EasyTierKeychainIntegrationHarness {
         }
     }
 
+    private static func verifySecureModeKey(service: String) async throws {
+        let account = UUID().uuidString
+        let key = Curve25519.KeyAgreement.PrivateKey().rawRepresentation
+        let store = SecureModeKeyStore(service: service)
+        guard try await store.insert(key, account: account) else { throw HarnessError("Unexpected existing test identity") }
+        do {
+            let reopened = SecureModeKeyStore(service: service)
+            guard try await reopened.read(account: account) == key else { throw HarnessError("Secure Mode key changed") }
+        } catch {
+            try? await store.remove(account: account)
+            throw error
+        }
+        try await store.remove(account: account)
+        print("Noninteractive Secure Mode Keychain round trip passed.")
+    }
+
     private static func run(headless: Bool) async throws {
         let environment = ProcessInfo.processInfo.environment
         let service = environment["EASYTIER_KEYCHAIN_TEST_SERVICE"]
             ?? "com.kkrainbow.easytier.mac.keychain-test.\(UUID().uuidString.lowercased())"
+        try await verifySecureModeKey(service: service + ".secure-mode")
         let accessGroup = environment["EASYTIER_KEYCHAIN_ACCESS_GROUP"]?.nilIfEmpty
         let namespace = NetworkSecretKeychainNamespace(
             service: service,

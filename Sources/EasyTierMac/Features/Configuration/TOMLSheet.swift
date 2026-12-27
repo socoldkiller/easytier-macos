@@ -94,20 +94,20 @@ struct TOMLSheet: View {
                 isRefreshingExport = false
             }
         }
-        .alert("Include the plaintext network password?", isPresented: $isShowingPlaintextWarning) {
-            Button("Include Password", role: .destructive) {
+        .alert("Include plaintext credentials?", isPresented: $isShowingPlaintextWarning) {
+            Button("Include Credentials", role: .destructive) {
                 refreshExport(includeNetworkSecret: true)
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The exported TOML and anything copied from it will contain the network password in plaintext. Anyone with access to the file or clipboard can read it.")
+            Text("The TOML and clipboard can expose the network password and Secure Mode private key. Keep them private.")
         }
     }
 
     private var exportSecurityControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(
-                "Include network password",
+                "Include network password and Secure Mode private key",
                 isOn: Binding(
                     get: { includesNetworkSecret },
                     set: { include in
@@ -126,11 +126,11 @@ struct TOMLSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if includesNetworkSecret {
-                Label("This preview contains a plaintext password.", systemImage: "exclamationmark.triangle.fill")
+                Label("This preview may contain plaintext credentials.", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.red)
             } else {
-                Label("Password omitted. No Keychain access is required.", systemImage: "lock.shield")
+                Label("Password and private key omitted. No Keychain access is required.", systemImage: "lock.shield")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

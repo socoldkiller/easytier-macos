@@ -105,6 +105,7 @@ public final class EasyTierAppStore {
     let runtimeClient: any EasyTierCoreClient
     public let helperRegistration: HelperRegistrationService?
     let database: ApplicationDatabase
+    let secureModeKeyStore: any SecureModeKeyStoring
     let networkSecretStore: any NetworkSecretStore
     let peerSubscriptionDataLoader: any PeerSubscriptionDataLoading
     let systemSleepPreventer: any SystemSleepPreventing
@@ -194,6 +195,7 @@ public final class EasyTierAppStore {
         storage: EasyTierStorage = .default,
         database: ApplicationDatabase? = nil,
         networkSecretStore: any NetworkSecretStore = SystemNetworkSecretStore(),
+        secureModeKeyStore: (any SecureModeKeyStoring)? = nil,
         peerSubscriptionDataLoader: any PeerSubscriptionDataLoading = URLSessionPeerSubscriptionDataLoader(
             session: URLSession(configuration: .ephemeral)
         ),
@@ -207,6 +209,7 @@ public final class EasyTierAppStore {
             networkSecretStore: networkSecretStore
         )
         self.networkSecretStore = networkSecretStore
+        self.secureModeKeyStore = secureModeKeyStore ?? SecureModeKeyStore()
         self.peerSubscriptionDataLoader = peerSubscriptionDataLoader
         self.systemSleepPreventer = systemSleepPreventer
     }
@@ -216,6 +219,7 @@ public final class EasyTierAppStore {
         client: any EasyTierCoreClient = PrivilegedEasyTierClient(),
         storage: EasyTierStorage = .isolatedForTesting(),
         networkSecretStore: any NetworkSecretStore = SystemNetworkSecretStore(),
+        secureModeKeyStore: (any SecureModeKeyStoring)? = nil,
         peerSubscriptionDataLoader: any PeerSubscriptionDataLoading = URLSessionPeerSubscriptionDataLoader(
             session: URLSession(configuration: .ephemeral)
         ),
@@ -226,6 +230,7 @@ public final class EasyTierAppStore {
             helperRegistration: nil,
             storage: storage,
             networkSecretStore: networkSecretStore,
+            secureModeKeyStore: secureModeKeyStore,
             peerSubscriptionDataLoader: peerSubscriptionDataLoader,
             systemSleepPreventer: systemSleepPreventer
         )
