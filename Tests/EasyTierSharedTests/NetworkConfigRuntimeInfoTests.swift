@@ -314,7 +314,7 @@ import Testing
     }
 }
 
-@Test func runtimeInfoRejectsStringNatEnumNames() throws {
+@Test func runtimeInfoRejectsUnrecognizedNatEnumNames() throws {
     let json = """
     {
       "peer_route_pairs": [
@@ -386,4 +386,44 @@ import Testing
         WorkspaceTab.allCases.map(\.displayTitle)
             == ["Status", "Services", "Traffic", "Config", "Logs", "Peers"]
     )
+}
+
+@Test func runtimeInfoDecodesEasyTier272MemberSnapshot() throws {
+    let json = """
+    {
+      "mesh": {
+        "running": true,
+        "my_node_info": {
+          "peer_id": 100, "version": "2.7.2",
+          "virtual_ipv4": { "address": { "addr": 173539841 }, "network_length": 24 },
+          "stun_info": { "udp_nat_type": "PortRestricted", "tcp_nat_type": "Symmetric", "last_update_time": "1798390469" }
+        },
+        "peer_route_pairs": [{
+          "route": {
+            "peer_id": 200, "hostname": "test-peer", "cost": 1,
+            "ipv4_addr": { "address": { "addr": 173539842 }, "network_length": 24 },
+            "stun_info": { "udp_nat_type": "NoPAT" }
+          },
+          "peer": { "peer_id": 200, "conns": [{
+            "tunnel": { "tunnel_type": "tcp" },
+            "stats": { "rx_bytes": "1746", "tx_bytes": "1920", "rx_packets": "13", "tx_packets": "14", "latency_us": "162" }
+          }] }
+        }]
+      }
+    }
+    """
+    let snapshots = try JSONDecoder().decode([String: NetworkInstanceRunningInfo].self, from: Data(json.utf8))
+    let info = try #require(snapshots["mesh"])
+    let members = info.memberStatuses
+    #expect(members.map(\.virtualIPv4) == ["10.88.2.1/24", "10.88.2.2/24"])
+    #expect(members.map(\.natType) == ["Port Restricted", "No PAT"])
+    #expect(members.first?.version == "2.7.2")
+    #expect(info.my_node_info?.stun_info?.tcp_nat_type == 6)
+    #expect(info.my_node_info?.stun_info?.last_update_time == 1_798_390_469)
+    #expect(info.trafficTotals.rxBytes == 1746)
+    #expect(info.trafficTotals.txBytes == 1920)
+    let stats = info.peer_route_pairs?.first?.peer?.conns?.first?.stats
+    #expect(stats?.rx_packets == 13)
+    #expect(stats?.tx_packets == 14)
+    #expect(stats?.latency_us == 162)
 }

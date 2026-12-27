@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.8] — 2026-12-28
+
+### Fixed
+- Restored the member list, IPv4 addresses, versions, and traffic statistics when EasyTier 2.7.2 reports NAT types and counters as strings.
+
 ## [1.5.7] — 2026-12-27
 
 ### Changed
