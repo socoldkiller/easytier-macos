@@ -6,20 +6,21 @@ import Security
 @main
 struct EasyTierKeychainIntegrationHarness {
     static func main() async {
+        let headless = ProcessInfo.processInfo.environment["EASYTIER_KEYCHAIN_TEST_ALLOW_HEADLESS_SKIP"] == "1"
         do {
-            try await run()
+            try await run(headless: headless)
             print("Data Protection Keychain integration test passed.")
-        } catch NetworkSecretStoreError.keychain(errSecInteractionNotAllowed)
-            where ProcessInfo.processInfo.environment["EASYTIER_KEYCHAIN_TEST_ALLOW_HEADLESS_SKIP"] == "1"
-        {
-            print("Data Protection Keychain integration skipped because this runner has no interactive user session.")
+        } catch NetworkSecretStoreError.keychain(errSecInteractionNotAllowed) where headless {
+            print("Keychain requires user interaction. Skipping interactive checks on the headless runner.")
+        } catch NetworkSecretStoreError.authentication(let code) where headless && code == LAError.Code.notInteractive.rawValue {
+            print("Owner authentication requires interaction. Skipping interactive checks on the headless runner.")
         } catch {
             fputs("Data Protection Keychain integration test failed: \(error.localizedDescription)\n", stderr)
             Foundation.exit(EXIT_FAILURE)
         }
     }
 
-    private static func run() async throws {
+    private static func run(headless: Bool) async throws {
         let environment = ProcessInfo.processInfo.environment
         let service = environment["EASYTIER_KEYCHAIN_TEST_SERVICE"]
             ?? "com.kkrainbow.easytier.mac.keychain-test.\(UUID().uuidString.lowercased())"
@@ -28,7 +29,7 @@ struct EasyTierKeychainIntegrationHarness {
             service: service,
             accessGroup: accessGroup
         )
-        let store = SystemNetworkSecretStore(namespace: namespace)
+        let store = SystemNetworkSecretStore(namespace: namespace, interactionNotAllowed: headless)
         let suffix = UUID().uuidString.lowercased()
         let saveConfig = NetworkConfig(
             instance_id: "keychain-save-\(suffix)",
@@ -40,12 +41,14 @@ struct EasyTierKeychainIntegrationHarness {
             _ = deleteItem(service: service, account: account, accessGroup: accessGroup)
         }
 
+        fputs("Saving signed Keychain fixture.\n", stderr)
         try await store.save("integration-save-secret", for: saveConfig)
         try requireModernItem(
             service: service,
             account: account,
             accessGroup: accessGroup
         )
+        fputs("Reading verified Keychain fixture.\n", stderr)
         let loaded = try await store.secret(
             for: saveConfig,
             purpose: .reveal,
@@ -55,6 +58,7 @@ struct EasyTierKeychainIntegrationHarness {
             throw HarnessError("Data Protection Keychain returned an unexpected value")
         }
 
+        fputs("Deleting Keychain fixture.\n", stderr)
         try await store.deleteSecret(for: saveConfig)
         try requireDeleteSucceeded(deleteItem(service: service, account: account, accessGroup: accessGroup))
         store.invalidateAuthenticationSession()

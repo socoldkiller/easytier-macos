@@ -288,10 +288,15 @@ public final class SystemNetworkSecretStore: NetworkSecretStore, @unchecked Send
         )
     }
 
-    package convenience init(namespace: NetworkSecretKeychainNamespace) {
+    package convenience init(namespace: NetworkSecretKeychainNamespace, interactionNotAllowed: Bool = false) {
         self.init(
             keychain: SystemNetworkSecretKeychainClient(),
             authenticator: SystemNetworkSecretAuthenticator(),
+            contextFactory: {
+                let context = LAContext()
+                context.interactionNotAllowed = interactionNotAllowed
+                return context
+            },
             namespace: namespace
         )
     }

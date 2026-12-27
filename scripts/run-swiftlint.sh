@@ -15,6 +15,7 @@ EASYTIER_LINT_ROOT="$ROOT_DIR" \
 EASYTIER_LINT_BASELINE_TEMPLATE="$BASELINE_TEMPLATE" \
 EASYTIER_LINT_RUNTIME_BASELINE="$RUNTIME_BASELINE" \
 "${PYTHON_BIN:-python3}" <<'PY'
+import copy
 import json
 import os
 from pathlib import Path
@@ -24,19 +25,22 @@ template = json.loads(
     Path(os.environ["EASYTIER_LINT_BASELINE_TEMPLATE"]).read_text(encoding="utf-8")
 )
 root_uri = Path(os.environ["EASYTIER_LINT_ROOT"]).resolve().as_uri()
-replacement_count = 0
+# SwiftLint 0.65.0 matches absolute file URLs, while 0.65.1 uses relative paths.
+relative_entries = []
 for entry in template:
     location = entry["violation"]["location"]
     file_uri = location["file"]
     if file_uri.startswith(placeholder):
+        relative = copy.deepcopy(entry)
+        relative["violation"]["location"]["file"] = file_uri.removeprefix(placeholder + "/")
+        relative_entries.append(relative)
         location["file"] = root_uri + file_uri.removeprefix(placeholder)
-        replacement_count += 1
 
-if replacement_count == 0:
+if not relative_entries:
     raise SystemExit("SwiftLint baseline does not contain the repository root placeholder.")
 
 Path(os.environ["EASYTIER_LINT_RUNTIME_BASELINE"]).write_text(
-    json.dumps(template, separators=(",", ":")),
+    json.dumps(template + relative_entries, separators=(",", ":")),
     encoding="utf-8",
 )
 PY
