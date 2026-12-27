@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.7] — 2026-12-27
+
+### Changed
+- Updated the bundled EasyTier core from 2.6.4 to 2.7.2. For custom Magic DNS domains, use `dns.domain` in place of `flags.tld_dns_zone`.
+
+### Fixed
+- The Runtime Log search field and log pane now match the network editor’s translucent fields when Frosted Window Background is enabled.
+
 ## [1.5.6] — 2026-12-19
 
 ### Changed

@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct LogsView: View {
     @Environment(AppContext.self) private var appContext
+    @Environment(\.mainWindowFrostedBackdropEnabled) private var usesFrostedBackdrop
 
     @State private var searchText = ""
     @State private var showingExportPanel = false
@@ -26,8 +27,7 @@ struct LogsView: View {
                 Text("Runtime Log")
                     .font(.headline)
                 Spacer()
-                TextField("Search", text: $searchText)
-                    .textFieldStyle(.roundedBorder)
+                searchField
                     .frame(width: 180)
                     .accessibilityLabel("Search logs")
                     .accessibilityHint("Filters log entries by substring.")
@@ -90,7 +90,13 @@ struct LogsView: View {
                 .scrollIndicators(.hidden, axes: [.vertical, .horizontal])
                 .hideScrollViewScrollers()
             }
-            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+            .background {
+                if usesFrostedBackdrop {
+                    FrostedFieldSurface(cornerRadius: 8)
+                } else {
+                    RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor))
+                }
+            }
             if let exportError {
                 Text(exportError)
                     .font(.caption)
@@ -111,6 +117,16 @@ struct LogsView: View {
             case .failure(let error):
                 exportError = error.localizedDescription
             }
+        }
+    }
+
+    @ViewBuilder
+    private var searchField: some View {
+        let field = TextField("Search", text: $searchText)
+        if usesFrostedBackdrop {
+            field.textFieldStyle(FrostedFieldStyle())
+        } else {
+            field.textFieldStyle(.roundedBorder)
         }
     }
 
