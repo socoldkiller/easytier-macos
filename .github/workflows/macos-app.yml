@@ -92,7 +92,7 @@ jobs:
       - name: Install native build dependencies
         run: brew install cmake protobuf swiftlint
 
-      - name: Select Xcode 26
+      - name: Select Xcode
         env:
           EASYTIER_RUNNER_KIND: ${{ runner.environment }}
         run: |
@@ -108,22 +108,31 @@ jobs:
               return tuple(int(part) for part in match.group(1).split('.'))
 
           candidates = glob.glob('/Applications/Xcode_26*.app')
+          if not candidates and os.environ['EASYTIER_RUNNER_KIND'] == 'self-hosted':
+              candidates = glob.glob('/Applications/Xcode_27*.app')
           if candidates:
               print(max(candidates, key=version))
           elif os.path.isdir('/Applications/Xcode.app'):
               print('/Applications/Xcode.app')
           PY
           )"
+          REQUIRED_XCODE="26"
+          if [[ "$EASYTIER_RUNNER_KIND" == "self-hosted" ]]; then
+            REQUIRED_XCODE="26 or 27"
+          fi
           if [[ -z "$XCODE_APP" ]]; then
-            echo "Xcode 26 is required but was not found." >&2
+            echo "Xcode $REQUIRED_XCODE is required but was not found." >&2
             exit 1
           fi
           TARGET_DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
           XCODE_VERSION="$(DEVELOPER_DIR="$TARGET_DEVELOPER_DIR" xcodebuild -version | awk '/^Xcode / { print $2 }')"
-          if [[ "${XCODE_VERSION%%.*}" != "26" ]]; then
-            echo "Xcode 26 is required, but $XCODE_APP contains Xcode $XCODE_VERSION." >&2
-            exit 1
-          fi
+          case "$EASYTIER_RUNNER_KIND:${XCODE_VERSION%%.*}" in
+            *:26|self-hosted:27) ;;
+            *)
+              echo "Xcode $REQUIRED_XCODE is required, but $XCODE_APP contains Xcode $XCODE_VERSION." >&2
+              exit 1
+              ;;
+          esac
           CURRENT_DEVELOPER_DIR="$(xcode-select -p 2>/dev/null || true)"
           if [[ "$CURRENT_DEVELOPER_DIR" != "$TARGET_DEVELOPER_DIR" ]]; then
             if [[ "$EASYTIER_RUNNER_KIND" == "self-hosted" ]] && ! sudo -n true 2>/dev/null; then
