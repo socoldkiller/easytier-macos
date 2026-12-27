@@ -45,7 +45,7 @@ public enum NetworkConfigTOMLCodec {
 
     public static func metadata(from toml: String) throws -> NetworkConfigTOMLMetadata {
         let document = try TOMLDecoder().decode(EasyTierTOMLDocument.self, from: toml)
-        return NetworkConfigTOMLMetadata(magicDNSSuffix: document.flags?.tld_dns_zone)
+        return NetworkConfigTOMLMetadata(magicDNSSuffix: document.dns?.domain)
     }
 }
 
@@ -57,7 +57,12 @@ public struct NetworkConfigTOMLMetadata: Equatable, Sendable {
     }
 }
 
+private struct DNSTOML: Codable {
+    var domain: String?
+}
+
 private struct EasyTierTOMLDocument: Codable {
+    var dns: DNSTOML?
     var instance_name: String?
     var instance_id: String?
     var dhcp: Bool?
@@ -115,7 +120,10 @@ private struct EasyTierTOMLDocument: Codable {
                 proto: $0.proto
             )
         }
-        flags = FlagsTOML(config, magicDNSSettings: magicDNSSettings)
+        if config.enable_magic_dns == true, let magicDNSSettings {
+            dns = DNSTOML(domain: magicDNSSettings.dnsSuffix)
+        }
+        flags = FlagsTOML(config)
     }
 
     func networkConfig() throws -> NetworkConfig {
@@ -249,12 +257,11 @@ private struct FlagsTOML: Codable {
     var disable_sym_hole_punching: Bool?
     var accept_dns: Bool?
     var private_mode: Bool?
-    var tld_dns_zone: String?
     var relay_network_whitelist: String?
     var dev_name: String?
     var instance_recv_bps_limit: Int?
 
-    init(_ config: NetworkConfig, magicDNSSettings: MagicDNSSettings? = nil) {
+    init(_ config: NetworkConfig) {
         latency_first = config.latency_first
         use_smoltcp = config.use_smoltcp
         enable_ipv6 = config.disable_ipv6.map { !$0 }
@@ -279,9 +286,6 @@ private struct FlagsTOML: Codable {
         enable_udp_broadcast_relay = config.enable_udp_broadcast_relay
         disable_sym_hole_punching = config.disable_sym_hole_punching
         accept_dns = config.enable_magic_dns
-        if config.enable_magic_dns == true, let magicDNSSettings {
-            tld_dns_zone = magicDNSSettings.dnsSuffix
-        }
         private_mode = config.enable_private_mode
         relay_network_whitelist = config.enable_relay_network_whitelist == true ? config.relay_network_whitelist.joined(separator: " ") : nil
         dev_name = config.dev_name.nilIfEmpty

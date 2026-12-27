@@ -21,8 +21,8 @@ BUILD_PATTERN = re.compile(r"^[0-9]{14}$")
 BUILD_TIME_PATTERN = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
 COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}(?:-dirty)?$")
 VERSION_PATTERN = re.compile(r"^[0-9]+(?:\.[0-9]+){1,2}$")
-NIGHTLY_CORE_REF = "v2.6.4"
-NIGHTLY_CORE_REVISION = "8428a89d2dabc94c97d370ec607c6ca142473626"
+NIGHTLY_CORE_REF = "v2.7.2"
+NIGHTLY_CORE_REVISION = "2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c"
 
 
 class BuildContextError(ValueError):

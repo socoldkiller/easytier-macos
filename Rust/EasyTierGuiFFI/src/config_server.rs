@@ -10,7 +10,7 @@ use std::{
 use easytier::{
     common::{
         MachineIdOptions,
-        config::{ConfigLoader as _, TomlConfigLoader},
+        config::{ConfigLoader as _, DEFAULT_ET_DNS_ZONE, TomlConfigLoader},
     },
     tunnel::TunnelScheme,
     web_client::{WebClient, WebClientHooks, run_web_client},
@@ -124,6 +124,10 @@ impl ManagedConfigServerHooks {
 
 #[async_trait::async_trait]
 impl WebClientHooks for ManagedConfigServerHooks {
+    fn manages_remote_config_instances(&self) -> bool {
+        true
+    }
+
     async fn pre_run_network_instance(&self, config: &TomlConfigLoader) -> Result<(), String> {
         if self.stopping.load(Ordering::Acquire) {
             return Err("config server client is stopping".to_string());
@@ -132,11 +136,15 @@ impl WebClientHooks for ManagedConfigServerHooks {
         let instance_name = config.get_inst_name();
         self.validate_instance_name(&instance_name, id)?;
         let flags = config.get_flags();
+        let magic_dns_suffix = config
+            .get_dns()
+            .and_then(|dns| dns.domain)
+            .unwrap_or_else(|| DEFAULT_ET_DNS_ZONE.to_owned());
         let metadata = InstanceMetadata {
             instance_name,
             network_name: config.get_network_identity().network_name,
             magic_dns_enabled: flags.accept_dns,
-            magic_dns_suffix: flags.tld_dns_zone,
+            magic_dns_suffix,
         };
         self.metadata
             .lock()
@@ -150,11 +158,9 @@ impl WebClientHooks for ManagedConfigServerHooks {
             .lock()
             .map_err(|error| error.to_string())?;
         if self.stopping.load(Ordering::Acquire) {
-            INSTANCE_MANAGER
-                .delete_network_instance(vec![*id])
-                .map_err(|error| error.to_string())?;
+            // Returning an error asks EasyTier to roll back the newly started instance.
             self.metadata.lock().map(|mut value| value.remove(id)).ok();
-            return Ok(());
+            return Err("config server client is stopping".to_string());
         }
         let metadata = self
             .metadata
@@ -254,7 +260,7 @@ pub unsafe fn start(
     let _mutation = INSTANCE_MUTATION_LOCK
         .lock()
         .map_err(|error| error.to_string())?;
-    if !INSTANCE_MANAGER.list_network_instance_ids().is_empty() {
+    if !INSTANCE_MANAGER.instance_ids().is_empty() {
         return Err(
             "local network instances must be stopped before remote mode starts".to_string(),
         );
@@ -307,8 +313,8 @@ pub fn stop() -> Result<(), String> {
         let _mutation = INSTANCE_MUTATION_LOCK
             .lock()
             .map_err(|error| error.to_string())?;
-        let result = INSTANCE_MANAGER
-            .delete_network_instance(ids.clone())
+        let result = RPC_RUNTIME
+            .block_on(INSTANCE_MANAGER.delete_network_instances(ids.iter().copied()))
             .map(|_| ())
             .map_err(|error| format!("failed to delete remote instances: {error}"));
         if result.is_ok() {
@@ -338,7 +344,31 @@ pub unsafe fn stop_ffi(out_error: *mut *const c_char) -> c_int {
 
 #[cfg(test)]
 mod tests {
-    use super::build_config_server_url;
+    use super::{
+        ManagedConfigServerHooks, TomlConfigLoader, WebClientHooks, build_config_server_url,
+    };
+    use easytier::common::config::ConfigLoader as _;
+
+    #[tokio::test]
+    async fn remote_metadata_uses_dns_domain() {
+        let hooks = ManagedConfigServerHooks::new(None, std::ptr::null_mut());
+        let config = TomlConfigLoader::new_from_str("[dns]\ndomain = 'mesh.test.'").unwrap();
+        hooks.pre_run_network_instance(&config).await.unwrap();
+        let metadata = hooks.metadata.lock().unwrap();
+        assert_eq!(metadata[&config.get_id()].magic_dns_suffix, "mesh.test.");
+    }
+
+    #[tokio::test]
+    async fn stopping_between_run_hooks_requests_rollback() {
+        let hooks = ManagedConfigServerHooks::new(None, std::ptr::null_mut());
+        let config = TomlConfigLoader::default();
+        assert!(hooks.manages_remote_config_instances());
+        hooks.pre_run_network_instance(&config).await.unwrap();
+        assert!(hooks.start_stopping().is_empty());
+        let result = hooks.post_run_network_instance(&config.get_id()).await;
+        assert_eq!(result.unwrap_err(), "config server client is stopping");
+        assert!(hooks.instance_ids.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn config_server_url_appends_token_to_base_path() {

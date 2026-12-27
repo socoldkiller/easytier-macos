@@ -8,7 +8,7 @@ use dashmap::DashMap;
 #[cfg(feature = "core")]
 use easytier::{
     common::config::{ConfigFileControl, ConfigLoader as _, TomlConfigLoader},
-    instance_manager::NetworkInstanceManager,
+    instance::factory::{NativeInstanceManager, native_instance_manager},
     proto::{
         api::{
             config::{ConfigRpc, ConfigRpcClientFactory},
@@ -16,11 +16,10 @@ use easytier::{
                 InstanceIdentifier, PortForwardManageRpc, PortForwardManageRpcClientFactory,
             },
         },
-        rpc_impl::standalone::StandAloneClient,
+        rpc::standalone::{RuntimeRpcClient, RuntimeRpcListener, runtime_rpc_client},
         rpc_types::controller::BaseController,
     },
     rpc_service::ApiRpcServer,
-    tunnel::tcp::{TcpTunnelConnector, TcpTunnelListener},
 };
 #[cfg(feature = "core")]
 use serde_json::Value;
@@ -45,13 +44,13 @@ mod config_server;
 mod gateway;
 
 #[cfg(feature = "core")]
-type RpcPortalServer = ApiRpcServer<TcpTunnelListener>;
+type RpcPortalServer = ApiRpcServer<RuntimeRpcListener>;
 
 #[cfg(feature = "core")]
 static INSTANCE_NAME_ID_MAP: LazyLock<DashMap<String, uuid::Uuid>> = LazyLock::new(DashMap::new);
 #[cfg(feature = "core")]
-static INSTANCE_MANAGER: LazyLock<Arc<NetworkInstanceManager>> =
-    LazyLock::new(|| Arc::new(NetworkInstanceManager::new()));
+static INSTANCE_MANAGER: LazyLock<Arc<NativeInstanceManager>> =
+    LazyLock::new(|| Arc::new(native_instance_manager()));
 #[cfg(feature = "core")]
 static INSTANCE_MUTATION_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 #[cfg(feature = "core")]
@@ -100,10 +99,10 @@ struct RpcEndpoint {
     url: String,
     limit: Arc<Semaphore>,
     state: Mutex<RpcEndpointState>,
-    /// Persistent `StandAloneClient` reused across `call_json_rpc` invocations so that
+    /// Persistent `RuntimeRpcClient` reused across `call_json_rpc` invocations so that
     /// TCP connections are kept alive between calls instead of being re-established.
     /// Guarded by a tokio mutex because `scoped_client` is async and needs `&mut self`.
-    client: tokio::sync::Mutex<StandAloneClient<TcpTunnelConnector>>,
+    client: tokio::sync::Mutex<RuntimeRpcClient>,
 }
 
 #[cfg(feature = "core")]
@@ -120,9 +119,7 @@ impl RpcEndpoint {
             url,
             limit: Arc::new(Semaphore::new(RPC_MAX_CONCURRENT_PER_ENDPOINT)),
             state: Mutex::new(RpcEndpointState::default()),
-            client: tokio::sync::Mutex::new(StandAloneClient::new(TcpTunnelConnector::new(
-                parsed_url,
-            ))),
+            client: tokio::sync::Mutex::new(runtime_rpc_client(parsed_url)),
         }
     }
 
@@ -418,7 +415,7 @@ async fn call_rpc_by_service(
     let _endpoint_permit =
         acquire_rpc_permit(endpoint.limit.clone(), "endpoint RPC", RPC_QUEUE_TIMEOUT).await?;
 
-    // Reuse the persistent `StandAloneClient` stored on the endpoint. `scoped_client`
+    // Reuse the persistent `RuntimeRpcClient` stored on the endpoint. `scoped_client`
     // internally reconnects only when the previous tunnel errored or was never
     // established, so consecutive calls share the same TCP connection.
     let mut client_guard = endpoint.client.lock().await;
@@ -733,11 +730,7 @@ pub unsafe extern "C" fn run_network_instance(
 
             let instance_id = RPC_RUNTIME
                 .block_on(async {
-                    INSTANCE_MANAGER.run_network_instance(
-                        cfg,
-                        true,
-                        ConfigFileControl::STATIC_CONFIG,
-                    )
+                    INSTANCE_MANAGER.run_network_instance(cfg, ConfigFileControl::STATIC_CONFIG)
                 })
                 .map_err(|e| format!("failed to start instance: {e}"))?;
 
@@ -770,16 +763,8 @@ pub unsafe extern "C" fn retain_network_instance(
             }
             // SAFETY: The C ABI caller owns the array and C string pointer validity.
             let (inst_names, inst_ids) = instance_names_and_ids(inst_names, length)?;
-            if inst_names.is_empty() {
-                INSTANCE_MANAGER
-                    .retain_network_instance(Vec::new())
-                    .map_err(|e| format!("failed to retain instances: {e}"))?;
-                INSTANCE_NAME_ID_MAP.clear();
-                return Ok(());
-            }
-
-            INSTANCE_MANAGER
-                .retain_network_instance(inst_ids)
+            RPC_RUNTIME
+                .block_on(INSTANCE_MANAGER.retain_network_instances(&inst_ids))
                 .map_err(|e| format!("failed to retain instances: {e}"))?;
             INSTANCE_NAME_ID_MAP.retain(|k, _| inst_names.contains(k));
             Ok(())
@@ -812,8 +797,8 @@ pub unsafe extern "C" fn stop_network_instance(
                 return Ok(());
             }
 
-            INSTANCE_MANAGER
-                .delete_network_instance(inst_ids)
+            RPC_RUNTIME
+                .block_on(INSTANCE_MANAGER.delete_network_instances(inst_ids))
                 .map_err(|e| format!("failed to stop instances: {e}"))?;
             INSTANCE_NAME_ID_MAP.retain(|k, _| !inst_names.contains(k));
             Ok(())
@@ -901,7 +886,10 @@ pub unsafe extern "C" fn collect_network_infos(
             if pending_pairs.len() >= max_length {
                 break;
             }
-            let Some(key) = INSTANCE_MANAGER.get_instance_name(instance_id) else {
+            let Some(key) = INSTANCE_MANAGER
+                .config(*instance_id)
+                .map(|cfg| cfg.get_inst_name())
+            else {
                 continue;
             };
             // Inject the UUID `instance_id` into the JSON value so the Swift side can
@@ -1203,6 +1191,29 @@ mod tests {
         fn drop(&mut self) {
             // SAFETY: A null error out-param is allowed by the C ABI.
             let _ = unsafe { gateway_stop(std::ptr::null_mut()) };
+        }
+    }
+
+    #[test]
+    fn local_instance_survives_retain_and_reports_its_id_until_stopped() {
+        let config = c"instance_name = 'ffi-local'\nlisteners = []\n[flags]\nno_tun = true\ndisable_p2p = true";
+        let name = c"ffi-local".as_ptr();
+        let mut error = std::ptr::null();
+        let mut info = KeyValuePair {
+            key: std::ptr::null(),
+            value: std::ptr::null(),
+        };
+        // SAFETY: The string literals and output storage live through all calls.
+        unsafe {
+            assert_eq!(run_network_instance(config.as_ptr(), &mut error), 0);
+            assert_eq!(retain_network_instance(&name, 1, &mut error), 0);
+            assert_eq!(collect_network_infos(&mut info, 1, &mut error), 1);
+            let id = *INSTANCE_NAME_ID_MAP.get("ffi-local").unwrap();
+            assert_eq!(stop_network_instance(&name, 1, &mut error), 0);
+            assert!(INSTANCE_MANAGER.instance(id).is_none());
+            assert_eq!(take_ffi_string(info.key), "ffi-local");
+            let status: Value = serde_json::from_str(&take_ffi_string(info.value)).unwrap();
+            assert_eq!(status["instance_id"], id.to_string());
         }
     }
 

@@ -138,8 +138,8 @@ Source: [Official Secure Mode guide, upgrade notes](https://easytier.cn/en/guide
 
 ## Current state of this macOS repository
 
-The bundled EasyTier submodule is `v2.6.4` at commit
-`8428a89d2dabc94c97d370ec607c6ca142473626`. Secure Mode was introduced upstream
+The bundled EasyTier submodule is `v2.7.2` at commit
+`2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c`. Secure Mode was introduced upstream
 before `v2.6.0`, so the bundled Rust core already contains the protocol and
 credential-management RPC.
 

@@ -225,14 +225,14 @@ import Testing
 
     let plainTOML = try NetworkConfigTOMLCodec.encode(config)
     #expect(plainTOML.contains("accept_dns = true"))
-    #expect(!plainTOML.contains("tld_dns_zone"))
+    #expect(!plainTOML.contains("[dns]"))
 
     let overlayTOML = try NetworkConfigTOMLCodec.encode(
         config,
         magicDNSSettings: try MagicDNSSettings(dnsSuffix: "lab.internal")
     )
     #expect(overlayTOML.contains("accept_dns = true"))
-    #expect(overlayTOML.contains("tld_dns_zone = \"lab.internal.\""))
+    #expect(overlayTOML.contains("domain = \"lab.internal.\""))
     #expect(try NetworkConfigTOMLCodec.metadata(from: overlayTOML).magicDNSSuffix == "lab.internal.")
 
     config.enable_magic_dns = false
@@ -240,7 +240,7 @@ import Testing
         config,
         magicDNSSettings: try MagicDNSSettings(dnsSuffix: "lab.internal")
     )
-    #expect(!disabledTOML.contains("tld_dns_zone"))
+    #expect(!disabledTOML.contains("[dns]"))
 }
 
 @Test func magicDNSSystemResolverConfigurationUsesConfiguredTLD() throws {

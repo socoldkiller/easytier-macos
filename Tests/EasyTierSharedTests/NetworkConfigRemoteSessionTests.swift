@@ -293,7 +293,7 @@ import Testing
     let toml = try await store.exportSelectedTOML()
 
     #expect(toml.contains("accept_dns = true"))
-    #expect(toml.contains("tld_dns_zone = \"lab.internal.\""))
+    #expect(toml.contains("domain = \"lab.internal.\""))
 }
 
 @MainActor
@@ -309,7 +309,7 @@ import Testing
 
     await store.runSelectedConfig()
 
-    #expect(client.runTOMLs.first?.contains("tld_dns_zone = \"lab.internal.\"") == true)
+    #expect(client.runTOMLs.first?.contains("domain = \"lab.internal.\"") == true)
 }
 
 @MainActor
@@ -407,5 +407,5 @@ import Testing
     let toml = try String(contentsOf: tomlURL, encoding: .utf8)
 
     #expect(loaded.snapshot.magicDNSSettings.dnsSuffix == "stored.internal.")
-    #expect(!toml.contains("tld_dns_zone"))
+    #expect(!toml.contains("[dns]"))
 }
