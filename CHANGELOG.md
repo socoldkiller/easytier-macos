@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.9] — 2026-12-28
+
+### Added
+- Set up EasyTier Secure Mode with an imported device credential or a new key pair, and pin public keys for individual peers.
+- Private keys stay in this Mac’s Keychain. Connections read them without prompting while the Mac is unlocked. Plaintext export requires authentication.
+
+### Fixed
+- Local TOML imports now preserve Secure Mode identity, DHCPv6 settings, and empty listener lists across edits and restarts. Reimport the original TOML if an earlier version discarded your device key.
+
 ## [1.5.8] — 2026-12-28
 
 ### Fixed
