@@ -6,6 +6,19 @@ struct EasyTierProtobufUUID: Decodable, Sendable {
     let part3: UInt32
     let part4: UInt32
 
+    private enum CodingKeys: String, CodingKey {
+        case part1, part2, part3, part4
+    }
+
+    init(from decoder: Decoder) throws {
+        // Protobuf JSON omits zero-valued uint32 fields, including all four for a nil UUID.
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        part1 = try fields.decodeIfPresent(UInt32.self, forKey: .part1) ?? 0
+        part2 = try fields.decodeIfPresent(UInt32.self, forKey: .part2) ?? 0
+        part3 = try fields.decodeIfPresent(UInt32.self, forKey: .part3) ?? 0
+        part4 = try fields.decodeIfPresent(UInt32.self, forKey: .part4) ?? 0
+    }
+
     var stringValue: String {
         let bytes = (
             UInt8(truncatingIfNeeded: part1 >> 24),

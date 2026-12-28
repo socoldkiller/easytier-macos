@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.10] — 2026-12-28
+
+### Fixed
+- Fixed a persistent IPv4 spinner and missing member statistics when EasyTier omits zero-valued parts of a connection ID.
+- Unreadable status fields now show a dash while other member details remain visible. Valid zero values display normally.
+- If the app cannot decode a runtime snapshot, it keeps the last valid status and reports the error.
+
 ## [1.5.9] — 2026-12-28
 
 ### Added

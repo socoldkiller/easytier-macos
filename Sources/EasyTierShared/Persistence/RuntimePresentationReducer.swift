@@ -19,18 +19,22 @@ struct RuntimeMemberStatusMetricsSnapshot: Equatable {
     var rxBytes: Int64
     var latency: String
     var lossRate: String
+    var hasUpload: Bool
+    var hasDownload: Bool
 
     init(_ member: NetworkMemberStatus) {
         txBytes = member.txBytes
         rxBytes = member.rxBytes
         latency = member.latency
+        hasUpload = member.txBytes > 0 || member.uploadTotal != "-"
+        hasDownload = member.rxBytes > 0 || member.downloadTotal != "-"
         lossRate = member.lossRate
     }
 
     func applied(to member: NetworkMemberStatus) -> NetworkMemberStatus {
         var updated = member
-        updated.uploadTotal = txBytes > 0 ? ByteFormatter.format(txBytes) : "-"
-        updated.downloadTotal = rxBytes > 0 ? ByteFormatter.format(rxBytes) : "-"
+        updated.uploadTotal = hasUpload ? ByteFormatter.format(txBytes) : "-"
+        updated.downloadTotal = hasDownload ? ByteFormatter.format(rxBytes) : "-"
         updated.txBytes = txBytes
         updated.rxBytes = rxBytes
         updated.latency = latency
@@ -535,6 +539,7 @@ private struct RuntimeDetailPresentationSignature: Equatable {
 private struct RuntimeLocalNodeSignature: Equatable {
     var peerID: Int?
     var displayIPv4: String
+    var malformedIPv4: Bool
     var hostname: String?
     var udpNATType: Int?
     var isPublicServer: Bool
@@ -542,6 +547,7 @@ private struct RuntimeLocalNodeSignature: Equatable {
     init(_ node: NodeInfo) {
         peerID = node.peer_id
         displayIPv4 = node.displayIPv4
+        malformedIPv4 = node.malformedIPv4
         hostname = node.hostname
         udpNATType = node.stun_info?.udp_nat_type
         isPublicServer = node.feature_flag?.is_public_server == true

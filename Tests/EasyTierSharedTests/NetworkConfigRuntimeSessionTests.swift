@@ -596,3 +596,31 @@ import Testing
     #expect(counts.stops == 1)
     #expect(store.selectedRuntimeReadinessPhase == .stopped)
 }
+
+@MainActor
+@Test func invalidRuntimePayloadPreservesTheLastLiveSnapshot() async throws {
+    let client = RecordingToggleClient()
+    let config = NetworkConfig(network_name: "demo")
+    let store = EasyTierAppStore(client: client, networkSecretStore: MemoryNetworkSecretStore())
+    store.configs = [config]
+    store.selectedConfigID = config.id
+    client.networkInfos = [
+        config.network_name: NetworkInstanceRunningInfo(
+            my_node_info: NodeInfo(ipv4_addr: "10.1.1.2/24"),
+            running: true,
+            instance_id: config.id
+        ),
+    ]
+    await store.refreshRuntime()
+    #expect(store.selectedConfigIsReady)
+    client.collectError = PrivilegedHelperError.invalidPayload("private diagnostic details")
+    await store.refreshRuntime()
+    #expect(store.selectedConfigIsReady)
+    #expect(store.selectedRunningInstance?.detail?.my_node_info?.assignedVirtualIPv4 == "10.1.1.2/24")
+    #expect(store.lastError?.contains("Could not decode network status") == true)
+    #expect(store.lastError?.contains("private diagnostic details") == false)
+    client.collectError = nil
+    client.networkInfos = [:]
+    await store.refreshRuntime()
+    #expect(store.selectedRunningInstance == nil)
+}

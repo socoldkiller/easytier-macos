@@ -91,7 +91,15 @@ final class RuntimeSessionController {
     ) async throws -> RuntimePresentationChange? {
         var infos: [String: NetworkInstanceRunningInfo] = [:]
         if helperRegistration == nil || helperRegistration?.state == .enabled {
-            infos = (try? await runtimeClient.collectNetworkInfos()) ?? [:]
+            do {
+                infos = try await runtimeClient.collectNetworkInfos()
+            } catch PrivilegedHelperError.invalidPayload, EasyTierCoreError.invalidResponse, is DecodingError {
+                // An unreadable snapshot must not replace live instances with pending starts.
+                guard shouldApply() else { return nil }
+                throw EasyTierCoreError.invalidResponse("Could not decode network status. Showing the last available snapshot.")
+            } catch {
+                infos = [:]
+            }
         }
 
         guard shouldApply() else { return nil }

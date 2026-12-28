@@ -54,6 +54,7 @@ public struct RuntimeStatusSnapshot: Equatable, Sendable {
             if let localIndex = members.firstIndex(where: \.isLocal) {
                 if selectedConfig.requiresTUN,
                    selectedConfig.dhcp,
+                   instance?.detail?.my_node_info?.malformedIPv4 != true,
                    (!members[localIndex].isLive || members[localIndex].copyableIPv4Address == nil)
                 {
                     members[localIndex].availability = .assigningAddress
@@ -90,7 +91,7 @@ public struct RuntimeStatusSnapshot: Equatable, Sendable {
             instance: instance,
             runtimeDetail: runtimeDetail,
             networkName: instance?.name ?? selectedConfig.network_name.nilIfEmpty ?? "-",
-            deviceName: runtimeDetail?.dev_name ?? instance?.detail?.dev_name ?? "-",
+            deviceName: runtimeDetail?.dev_name?.trimmedNilIfEmpty ?? instance?.detail?.dev_name?.trimmedNilIfEmpty ?? "-",
             members: displayedMembers,
             runtimeError: runtimeError,
             runtimeReadinessPhase: runtimeReadinessPhase,
@@ -113,7 +114,7 @@ public struct RuntimeStatusSnapshot: Equatable, Sendable {
             instanceID: nil,
             virtualIPv4: isAssigningAddress ? "-" : configuredIPv4Display(for: config) ?? "-",
             hostname: config.hostname?.nilIfEmpty ?? "This Device",
-            version: "unknown",
+            version: "-",
             routeCost: "-",
             tunnelProto: "-",
             latency: "-",

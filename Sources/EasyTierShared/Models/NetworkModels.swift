@@ -303,12 +303,12 @@ public struct NetworkInstanceRunningInfo: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        dev_name = try container.decodeIfPresent(String.self, forKey: .dev_name)
+        dev_name = try? container.decodeIfPresent(String.self, forKey: .dev_name)
         my_node_info = try container.decodeIfPresent(NodeInfo.self, forKey: .my_node_info)
-        events = try container.decodeIfPresent([String].self, forKey: .events)
-        routes = try container.decodeIfPresent([Route].self, forKey: .routes)
-        peers = try container.decodeIfPresent([PeerInfo].self, forKey: .peers)
-        peer_route_pairs = try container.decodeIfPresent([PeerRoutePair].self, forKey: .peer_route_pairs)
+        events = try container.runtimeList(String.self, forKey: .events)
+        routes = try container.runtimeList(Route.self, forKey: .routes)
+        peers = try container.runtimeList(PeerInfo.self, forKey: .peers)
+        peer_route_pairs = try container.runtimeList(PeerRoutePair.self, forKey: .peer_route_pairs)
         running = try container.decodeIfPresent(Bool.self, forKey: .running)
         error_msg = try container.decodeIfPresent(String.self, forKey: .error_msg)
         applied_magic_dns_enabled = try container.decodeIfPresent(
@@ -326,6 +326,7 @@ public struct NetworkInstanceRunningInfo: Codable, Equatable, Sendable {
 public struct NodeInfo: Codable, Equatable, Sendable {
     public var ipv4_addr: String?
     public var virtual_ipv4: IPv4InetValue?
+    var malformedIPv4 = false
     public var hostname: String?
     public var version: String?
     public var peer_id: Int?
@@ -404,10 +405,14 @@ public struct IPv4InetValue: Codable, Equatable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
+        if let text = try? decoder.singleValueContainer().decode(String.self) {
+            rawValue = Self.validAddress(text)
+            return
+        }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         rawValue = nil
-        address = try container.decodeIfPresent(IPv4AddressValue.self, forKey: .address)
-        network_length = try container.decodeIfPresent(Int.self, forKey: .network_length)
+        address = try? container.decodeIfPresent(IPv4AddressValue.self, forKey: .address)
+        network_length = (try? container.decodeIfPresent(Int.self, forKey: .network_length)).flatMap { (0...32).contains($0) ? $0 : nil }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -424,8 +429,7 @@ public struct IPv4InetValue: Codable, Equatable, Sendable {
 
     public var displayString: String {
         if let rawValue, !rawValue.isEmpty { return rawValue }
-        guard let rawAddress = address?.addr else { return "" }
-        let value = UInt32(truncatingIfNeeded: rawAddress)
+        guard let rawAddress = address?.addr, let value = UInt32(exactly: rawAddress) else { return "" }
         let octets = [
             (value >> 24) & 0xff,
             (value >> 16) & 0xff,
@@ -501,16 +505,16 @@ public struct Route: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        peer_id = try container.decode(Int.self, forKey: .peer_id)
-        ipv4_addr = try container.decodeIfPresent(IPv4InetValue.self, forKey: .ipv4_addr)
-        next_hop_peer_id = try container.decodeIfPresent(Int.self, forKey: .next_hop_peer_id)
-        cost = try container.decodeIfPresent(Int.self, forKey: .cost)
-        proxy_cidrs = try container.decodeIfPresent([String].self, forKey: .proxy_cidrs)
-        hostname = try container.decodeIfPresent(String.self, forKey: .hostname)
-        stun_info = try container.decodeIfPresent(StunInfo.self, forKey: .stun_info)
-        inst_id = try container.decodeIfPresent(String.self, forKey: .inst_id)
-        version = try container.decodeIfPresent(String.self, forKey: .version)
-        feature_flag = try container.decodeIfPresent(PeerFeatureFlag.self, forKey: .feature_flag)
+        peer_id = try Int(container.decode(UInt32.self, forKey: .peer_id))
+        ipv4_addr = try? container.decodeIfPresent(IPv4InetValue.self, forKey: .ipv4_addr)
+        next_hop_peer_id = try? container.decodeIfPresent(Int.self, forKey: .next_hop_peer_id)
+        cost = try? Int(container.decode(UInt32.self, forKey: .cost))
+        proxy_cidrs = try? container.runtimeList(String.self, forKey: .proxy_cidrs)
+        hostname = try? container.decodeIfPresent(String.self, forKey: .hostname)
+        stun_info = try? container.decodeIfPresent(StunInfo.self, forKey: .stun_info)
+        inst_id = try? container.decodeIfPresent(String.self, forKey: .inst_id)
+        version = try? container.decodeIfPresent(String.self, forKey: .version)
+        feature_flag = try? container.decodeIfPresent(PeerFeatureFlag.self, forKey: .feature_flag)
     }
 
 }
@@ -532,11 +536,9 @@ public struct PeerInfo: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        peer_id = try container.decodeIfPresent(Int.self, forKey: .peer_id)
-        conns = try container.decodeIfPresent([PeerConnInfo].self, forKey: .conns)
-        default_conn_id = try container
-            .decodeIfPresent(EasyTierProtobufUUID.self, forKey: .default_conn_id)?
-            .stringValue
+        peer_id = try? Int(container.decode(UInt32.self, forKey: .peer_id))
+        conns = try? container.runtimeList(PeerConnInfo.self, forKey: .conns)
+        default_conn_id = (try? container.decodeIfPresent(EasyTierProtobufUUID.self, forKey: .default_conn_id))?.stringValue
     }
 
 }
@@ -582,6 +584,10 @@ public struct TunnelInfo: Codable, Equatable, Sendable {
     public var local_addr: URLValue?
     public var remote_addr: URLValue?
 
+    enum CodingKeys: String, CodingKey {
+        case tunnel_type, local_addr, remote_addr
+    }
+
     public init(tunnel_type: String? = nil, local_addr: URLValue? = nil, remote_addr: URLValue? = nil) {
         self.tunnel_type = tunnel_type
         self.local_addr = local_addr
@@ -613,6 +619,10 @@ public struct PeerConnStats: Codable, Equatable, Sendable {
 public struct PeerRoutePair: Codable, Equatable, Sendable {
     public var route: Route?
     public var peer: PeerInfo?
+
+    enum CodingKeys: String, CodingKey {
+        case route, peer
+    }
 
     public init(route: Route? = nil, peer: PeerInfo? = nil) {
         self.route = route
@@ -753,7 +763,7 @@ public extension NetworkInstanceRunningInfo {
                 instanceID: instance_id?.nilIfEmpty,
                 virtualIPv4: myNode.displayIPv4,
                 hostname: myNode.hostname?.nilIfEmpty ?? "Local Node",
-                version: myNode.version?.nilIfEmpty ?? "unknown",
+                version: myNode.version?.trimmedNilIfEmpty ?? "-",
                 routeCost: "Local",
                 tunnelProto: "-",
                 latency: "-",
@@ -767,7 +777,9 @@ public extension NetworkInstanceRunningInfo {
             ))
         }
 
+        var seen = Set<Int>()
         for pair in peer_route_pairs ?? [] {
+            guard let id = pair.route?.peer_id ?? pair.peer?.peer_id, seen.insert(id).inserted else { continue }
             output.append(NetworkMemberStatus(peerRoutePair: pair))
         }
 
@@ -784,7 +796,7 @@ public extension NetworkInstanceRunningInfo {
 
         return sourcePeers.reduce((txBytes: 0, rxBytes: 0)) { partial, peer in
             let totals = peer.trafficTotals
-            return (partial.txBytes + totals.txBytes, partial.rxBytes + totals.rxBytes)
+            return (partial.txBytes.addingTraffic(totals.txBytes), partial.rxBytes.addingTraffic(totals.rxBytes))
         }
     }
 }
@@ -827,7 +839,7 @@ public extension NetworkMemberStatus {
     init(peerRoutePair pair: PeerRoutePair) {
         let peer = pair.peer
         let route = pair.route
-        let totals = peer?.trafficTotals ?? (txBytes: 0, rxBytes: 0)
+        let totals = peer?.reportedTraffic
         let peerID = route?.peer_id ?? peer?.peer_id
 
         self.init(
@@ -836,18 +848,18 @@ public extension NetworkMemberStatus {
             peerID: peerID.map(String.init) ?? "-",
             instanceID: route?.inst_id?.nilIfEmpty,
             virtualIPv4: route?.ipv4_addr?.displayString.nilIfEmpty ?? "-",
-            hostname: route?.hostname?.nilIfEmpty ?? "-",
-            version: route?.version?.nilIfEmpty ?? "unknown",
+            hostname: route?.hostname?.trimmedNilIfEmpty ?? "-",
+            version: route?.version?.trimmedNilIfEmpty ?? "-",
             routeCost: route?.routeCostLabel ?? "-",
             tunnelProto: peer?.tunnelProto.nilIfEmpty ?? "-",
             latency: peer?.latencyLabel ?? "-",
-            uploadTotal: totals.txBytes > 0 ? ByteFormatter.format(totals.txBytes) : "-",
-            downloadTotal: totals.rxBytes > 0 ? ByteFormatter.format(totals.rxBytes) : "-",
+            uploadTotal: totals?.txBytes.map { ByteFormatter.format($0) } ?? "-",
+            downloadTotal: totals?.rxBytes.map { ByteFormatter.format($0) } ?? "-",
             lossRate: peer?.lossRateLabel ?? "-",
             natType: route?.stun_info?.udpNATTypeName ?? "-",
             isPublicServer: route?.isPublicServer == true,
-            txBytes: totals.txBytes,
-            rxBytes: totals.rxBytes
+            txBytes: totals?.txBytes ?? 0,
+            rxBytes: totals?.rxBytes ?? 0
         )
     }
 }
@@ -871,34 +883,41 @@ public extension NodeInfo {
 
 public extension PeerInfo {
     var trafficTotals: (txBytes: Int64, rxBytes: Int64) {
-        let validStats: [PeerConnStats] = (conns ?? []).compactMap { $0.stats }
-        var tx: Int64 = 0
-        var rx: Int64 = 0
-        for stats in validStats {
-            tx += Int64(stats.tx_bytes ?? 0)
-            rx += Int64(stats.rx_bytes ?? 0)
+        let totals = reportedTraffic
+        return (totals.txBytes ?? 0, totals.rxBytes ?? 0)
+    }
+
+    fileprivate var reportedTraffic: (txBytes: Int64?, rxBytes: Int64?) {
+        let stats = (conns ?? []).compactMap(\.stats)
+        func sum(_ key: KeyPath<PeerConnStats, Int?>) -> Int64? {
+            var total: Int64?
+            for value in stats.compactMap({ $0[keyPath: key] }) {
+                let (next, overflow) = (total ?? 0).addingReportingOverflow(Int64(value))
+                guard !overflow else { return nil }
+                total = next
+            }
+            return total
         }
-        return (tx, rx)
+        return (sum(\.tx_bytes), sum(\.rx_bytes))
     }
 
     var latencyLabel: String {
         let latencies = (conns ?? []).compactMap { $0.stats?.latency_us }
-        guard !latencies.isEmpty else { return "" }
-        let average = Double(latencies.reduce(0, +)) / Double(latencies.count) / 1000.0
+        guard !latencies.isEmpty else { return "-" }
+        let average = latencies.reduce(0.0) { $0 + Double($1) } / Double(latencies.count) / 1000.0
         return "\(Int(average.rounded(.up))) ms"
     }
 
     var lossRateLabel: String {
-        guard let conns else { return "" }
-        let total = conns.reduce(0.0) { partial, conn in
-            partial + (conn.loss_rate ?? 0)
-        }
+        let rates = (conns ?? []).compactMap(\.loss_rate)
+        guard !rates.isEmpty else { return "-" }
+        let total = rates.reduce(0, +)
         return "\(Int((total * 100).rounded()))%"
     }
 
     var tunnelProto: String {
         let values = (conns ?? []).compactMap { conn -> String? in
-            guard let type = conn.tunnel?.tunnel_type, !type.isEmpty else { return nil }
+            guard let type = conn.tunnel?.tunnel_type?.trimmedNilIfEmpty else { return nil }
             guard let url = conn.tunnel?.local_addr?.url else { return type }
             return url.contains("[") ? "\(type)6" : type
         }
@@ -908,7 +927,7 @@ public extension PeerInfo {
 
 public extension Route {
     var routeCostLabel: String {
-        guard let cost else { return "Local" }
+        guard let cost else { return "-" }
         if cost == 0 { return "Local" }
         if cost == 1 { return "P2P" }
         return "Relay (\(cost))"
@@ -928,8 +947,15 @@ public extension StunInfo {
         case 7: "Symmetric UDP Firewall"
         case 8: "Symmetric Easy Inc"
         case 9: "Symmetric Easy Dec"
-        default: ""
+        default: "-"
         }
+    }
+}
+
+private extension Int64 {
+    func addingTraffic(_ bytes: Int64) -> Int64 {
+        let (sum, overflow) = addingReportingOverflow(bytes)
+        return overflow ? .max : sum
     }
 }
 
@@ -949,6 +975,7 @@ public enum ByteFormatter {
     }
 
     public static func formatRate(_ bytesPerSecond: Double) -> String {
-        format(Int64(max(0, bytesPerSecond).rounded()), suffix: "/s")
+        guard let rate = Int64(exactly: max(0, bytesPerSecond).rounded()) else { return "-" }
+        return format(rate, suffix: "/s")
     }
 }

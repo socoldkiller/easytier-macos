@@ -286,7 +286,7 @@ import Testing
     #expect(members[1].isPublicServer)
 }
 
-@Test func runtimeInfoRejectsProtobufCamelCaseFieldNames() throws {
+@Test func runtimeInfoSkipsRowsWithoutRecognizablePeerIDs() throws {
     let json = """
     {
       "peer_route_pairs": [
@@ -309,12 +309,11 @@ import Testing
     }
     """
 
-    #expect(throws: DecodingError.self) {
-        _ = try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))
-    }
+    let info = try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))
+    #expect(info.memberStatuses.isEmpty)
 }
 
-@Test func runtimeInfoRejectsUnrecognizedNatEnumNames() throws {
+@Test func runtimeInfoKeepsMemberWithUnrecognizedNatEnumName() throws {
     let json = """
     {
       "peer_route_pairs": [
@@ -330,9 +329,11 @@ import Testing
     }
     """
 
-    #expect(throws: DecodingError.self) {
-        _ = try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))
-    }
+    let info = try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))
+    let member = try #require(info.memberStatuses.first)
+    #expect(member.natType == "-")
+    #expect(member.hostname == "remote")
+    #expect(member.lossRate == "-")
 }
 
 @Test func runtimeInfoTotalsTrafficFromPeerRoutePairs() throws {
@@ -353,7 +354,7 @@ import Testing
     #expect(info.peer_route_pairs?.first?.peer?.conns?.first?.stats?.latency_us == 900)
 }
 
-@Test func runtimeInfoRejectsAConnectionWithUnexpectedShape() throws {
+@Test func runtimeInfoKeepsValidCountersWhenOneConnectionHasMalformedStats() throws {
     let json = """
     {
       "my_node_info": { "hostname": "macbook", "version": "2.4.0", "peer_id": 100 },
@@ -372,9 +373,12 @@ import Testing
     }
     """
 
-    #expect(throws: DecodingError.self) {
-        _ = try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))
-    }
+    let info = try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))
+    let member = try #require(info.memberStatuses.first { !$0.isLocal })
+    #expect(member.uploadTotal == "5.0 KiB")
+    #expect(member.downloadTotal == "2.0 KiB")
+    #expect(member.lossRate == "10%")
+    #expect(member.latency == "-")
 }
 
 @Test func workspaceTabsExposeWorkspaceDestinations() {
@@ -426,4 +430,132 @@ import Testing
     #expect(stats?.rx_packets == 13)
     #expect(stats?.tx_packets == 14)
     #expect(stats?.latency_us == 162)
+}
+
+@Test func runtimeInfoDecodesOmittedZeroPartsOfConnectionIDs() throws {
+    let json = """
+    {
+      "example": {
+        "running": true,
+        "my_node_info": { "virtual_ipv4": { "address": { "addr": 177246237 }, "network_length": 24 } },
+        "peers": [
+          { "peer_id": 1, "default_conn_id": {} },
+          { "peer_id": 2, "default_conn_id": { "part2": 1, "part4": 4294967295 } },
+          { "peer_id": 3 }
+        ],
+        "peer_route_pairs": [
+          { "route": { "peer_id": 1 }, "peer": { "peer_id": 1, "default_conn_id": { "part1": 1, "part3": 2 } } }
+        ]
+      }
+    }
+    """
+    let infos = try JSONDecoder().decode([String: NetworkInstanceRunningInfo].self, from: Data(json.utf8))
+    let info = try #require(infos["example"])
+    #expect(info.my_node_info?.assignedVirtualIPv4 == "10.144.144.29/24")
+    #expect(info.peers?[0].default_conn_id == "00000000-0000-0000-0000-000000000000")
+    #expect(info.peers?[1].default_conn_id == "00000000-0000-0001-0000-0000ffffffff")
+    #expect(info.peers?[2].default_conn_id == nil)
+    #expect(info.peer_route_pairs?.first?.peer?.default_conn_id == "00000001-0000-0000-0000-000200000000")
+    #expect(info.memberStatuses.count == 2)
+}
+
+@Test func runtimeInfoIsolatesBadFieldsAndKeepsRealZeroValues() throws {
+    let json = """
+    {
+      "running": true,
+      "my_node_info": { "ipv4_addr": "10.0.0.1/24", "version": 4, "stun_info": ["unexpected"] },
+      "peer_route_pairs": [
+        null, "bad", { "route": { "peer_id": "invalid" } },
+        {
+          "route": {
+            "peer_id": 7, "hostname": "seven", "cost": "invalid", "version": {},
+            "ipv4_addr": { "address": { "addr": -1 } },
+            "stun_info": { "udp_nat_type": "Symmetric", "last_update_time": [] }
+          },
+          "peer": {
+            "peer_id": 7, "default_conn_id": { "part1": "invalid" },
+            "conns": [null, 1, {
+              "tunnel": { "tunnel_type": "wss", "local_addr": false },
+              "loss_rate": "NaN",
+              "stats": { "rx_bytes": "18446744073709551615", "tx_bytes": "1024", "latency_us": -1 }
+            }]
+          }
+        },
+        {
+          "route": { "peer_id": 8, "cost": 1 },
+          "peer": { "peer_id": 8, "conns": [{
+            "loss_rate": 0, "stats": { "latency_us": 0, "rx_bytes": 0, "tx_bytes": "wrong" }
+          }] }
+        }
+      ]
+    }
+    """
+    let info = try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))
+    let members = info.memberStatuses
+    #expect(members.map(\.peerID) == ["local", "7", "8"])
+    let local = try #require(members.first)
+    #expect(local.virtualIPv4 == "10.0.0.1/24")
+    #expect(local.version == "-")
+    #expect(local.natType == "-")
+    let seven = try #require(members.first { $0.peerID == "7" })
+    #expect(seven.hostname == "seven")
+    #expect(seven.routeCost == "-")
+    #expect(seven.virtualIPv4 == "-")
+    #expect(seven.version == "-")
+    #expect(seven.tunnelProto == "wss")
+    #expect(seven.natType == "Symmetric")
+    #expect(seven.lossRate == "-")
+    #expect(seven.uploadTotal == "1.0 KiB")
+    #expect(seven.downloadTotal == "-")
+    #expect(seven.latency == "-")
+    let eight = try #require(members.first { $0.peerID == "8" })
+    #expect(eight.routeCost == "P2P")
+    #expect(eight.lossRate == "0%")
+    #expect(eight.latency == "0 ms")
+    #expect(eight.uploadTotal == "-")
+    #expect(eight.downloadTotal == "0 B")
+    #expect(RuntimeMemberStatusMetricsSnapshot(eight).applied(to: eight) == eight)
+}
+
+@Test func runtimeInfoStillRejectsInvalidLifecycleFields() {
+    for json in [#"{"running":"maybe"}"#, #"{"error_msg":false}"#, #"{"instance_id":42}"#] {
+        #expect(throws: DecodingError.self) {
+            _ = try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))
+        }
+    }
+}
+
+@MainActor
+@Test func runtimeInfoSeparatesPendingDHCPFromMalformedIPv4AndRecoversOnRefresh() async throws {
+    let client = RecordingToggleClient()
+    let config = NetworkConfig(network_name: "sample")
+    let store = EasyTierAppStore(client: client, networkSecretStore: MemoryNetworkSecretStore())
+    store.configs = [config]
+    store.selectedConfigID = config.id
+    store.selectedTab = .status
+
+    func refresh(address: String, version: String) async throws -> NetworkMemberStatus {
+        let json = """
+        {
+          "running": true, "instance_id": "\(config.id)",
+          "my_node_info": { "peer_id": 1, "virtual_ipv4": \(address), "version": \(version) }
+        }
+        """
+        client.networkInfos = [config.network_name: try JSONDecoder().decode(NetworkInstanceRunningInfo.self, from: Data(json.utf8))]
+        await store.refreshRuntime()
+        return try #require(store.selectedMemberStatuses.first)
+    }
+
+    let starting = try await refresh(address: "null", version: "null")
+    #expect(starting.availability == .assigningAddress)
+    let malformed = try await refresh(address: #""bad""#, version: "42")
+    #expect(malformed.virtualIPv4 == "-")
+    #expect(malformed.availability != .assigningAddress)
+    #expect(!store.selectedConfigIsReady)
+    let ready = try await refresh(address: #""10.0.0.2/24""#, version: "42")
+    #expect(ready.virtualIPv4 == "10.0.0.2/24")
+    #expect(ready.version == "-")
+    #expect(store.selectedConfigIsReady)
+    let recovered = try await refresh(address: #""10.0.0.2/24""#, version: #""2.7.2""#)
+    #expect(recovered.version == "2.7.2")
 }
